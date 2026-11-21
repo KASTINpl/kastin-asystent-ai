@@ -33,6 +33,7 @@ export type Catalog = {
   title?: string;
   version?: string;
   servers: string[];
+  readOnly?: true;
   endpoints: Endpoint[];
 };
 
@@ -99,7 +100,7 @@ function enumOf(schema: unknown) {
   return values.length ? values : undefined;
 }
 
-export function parseSpec(doc: Json): Catalog {
+export function parseSpec(doc: Json, readOnly = false): Catalog {
   const resolve = resolver(doc);
   const info = isObj(doc.info) ? doc.info : {};
 
@@ -156,6 +157,7 @@ export function parseSpec(doc: Json): Catalog {
     if (!isObj(item) || !path.startsWith("/")) continue;
     const shared = Array.isArray(item.parameters) ? item.parameters : [];
     for (const method of METHODS) {
+      if (readOnly && method !== "get") continue;
       const op = resolve(item[method]);
       if (!isObj(op)) continue;
       if (endpoints.length >= MAX_ENDPOINTS) break;
@@ -231,6 +233,7 @@ export function parseSpec(doc: Json): Catalog {
     title: str(info.title, 120),
     version: str(info.version, 40),
     servers: servers.slice(0, 5),
+    ...(readOnly ? { readOnly: true } : {}),
     endpoints,
   };
 }
