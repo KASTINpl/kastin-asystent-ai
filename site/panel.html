@@ -16,8 +16,8 @@
       </nav>
     </header>
     <main class="wrap panel">
-      <p class="eyebrow">Read-only demo · synthetic records</p>
-      <h1>Operator <em>desk.</em></h1>
+      <p class="eyebrow">Interactive demo · fictional workspace</p>
+      <h1>Operator <em>workspace.</em></h1>
       <div id="gate" class="card">
         <h2>Demo sign-in</h2>
         <p>
@@ -36,18 +36,30 @@
           ><span id="error" role="alert"></span>
         </form>
       </div>
-      <section id="desk" hidden>
+      <section id="desk" class="workspace" hidden>
         <div class="deskbar">
-          <strong>Example inbox</strong><button id="leave">Leave demo</button>
+          <div>
+            <small>DEMO WORKSPACE</small><br /><strong
+              >Clay House operations</strong
+            >
+          </div>
+          <button id="leave">Leave demo</button>
         </div>
-        <div class="split">
-          <div id="records" aria-label="Example conversations"></div>
-          <article id="detail" class="card" aria-live="polite"></article>
+        <div class="workspace-grid">
+          <aside>
+            <nav class="tabs" aria-label="Workspace sections" id="tabs"></nav>
+            <p class="fine">
+              Synthetic records. Changes expire when you leave.
+            </p>
+          </aside>
+          <div>
+            <label class="picker"
+              >Active project
+              <select id="project"></select
+            ></label>
+            <section id="view" aria-live="polite"></section>
+          </div>
         </div>
-        <p class="fine">
-          These examples are built into the panel. Your widget conversation is
-          private to its tab and never appears here.
-        </p>
       </section>
     </main>
     <script type="module" src="/panel.js"></script>

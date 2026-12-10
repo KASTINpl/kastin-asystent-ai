@@ -16,6 +16,7 @@
   close.textContent = "Close chat";
   close.style.cssText = "font:inherit;padding:.5rem;cursor:pointer";
   const frame = document.createElement("iframe");
+  frame.allow = "display-capture";
   frame.title = "Website chat";
   frame.referrerPolicy = "no-referrer";
   frame.style.cssText =

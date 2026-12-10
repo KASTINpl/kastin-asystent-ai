@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Project owner · Kastin</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="wrap workspace">
+      <a href="/">Kastin home</a>
+      <h1>Project owner</h1>
+      <p>
+        This workspace needs the self-hosted service. The hosted demo has a
+        <a href="/panel.html">separate fictional workspace</a>.
+      </p>
+      <form id="owner-login" hidden>
+        <label
+          >Owner access token<input
+            type="password"
+            id="token"
+            required
+            autocomplete="off" /></label
+        ><button>Open my projects</button>
+      </form>
+      <p id="status" role="status"></p>
+      <section id="owner"></section>
+    </main>
+    <script type="module" src="/manage.js"></script>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "id": "studio",
+  "name": "Clay House Studio",
+  "spec": "studio.openapi.json",
+  "topics": [
+    {
+      "title": "Saturday classes",
+      "terms": ["saturday", "price", "cost", "schedule"],
+      "path": "/api/saturday.json",
+      "fields": ["class", "time", "price"]
+    },
+    {
+      "title": "Cancellation policy",
+      "terms": ["cancel", "cancellation", "refund"],
+      "section": "/studio.html#cancellations"
+    },
+    {
+      "title": "Opening hours",
+      "terms": ["hours", "open", "closes", "when"],
+      "path": "/api/studio.json",
+      "fields": ["hours"]
+    },
+    {
+      "title": "Services",
+      "terms": ["offer", "services", "classes", "workshops", "repairs"],
+      "path": "/api/studio.json",
+      "fields": ["services"]
+    },
+    {
+      "title": "Location",
+      "terms": ["location", "address", "where", "find"],
+      "path": "/api/studio.json",
+      "fields": ["location"]
+    }
+  ]
+}

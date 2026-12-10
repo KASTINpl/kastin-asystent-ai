@@ -1,0 +1,25 @@
+{
+  "id": "workshop",
+  "name": "Northline Cycles",
+  "spec": "workshop.openapi.json",
+  "topics": [
+    {
+      "title": "Opening hours",
+      "terms": ["hours", "open", "closes", "when"],
+      "path": "/api/workshop.json",
+      "fields": ["hours"]
+    },
+    {
+      "title": "Services",
+      "terms": ["offer", "services", "classes", "workshops", "repairs"],
+      "path": "/api/workshop.json",
+      "fields": ["services"]
+    },
+    {
+      "title": "Location",
+      "terms": ["location", "address", "where", "find"],
+      "path": "/api/workshop.json",
+      "fields": ["location"]
+    }
+  ]
+}

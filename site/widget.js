@@ -1,93 +1,140 @@
-import { pickPublicFields } from "./public-fields.mjs";
-const site =
-  new URLSearchParams(location.search).get("site") === "studio"
-    ? "studio"
-    : "workshop";
-const path = "/api/" + site + ".json";
-const key = "GET " + path;
-const schema = {
-  endpoints: [
-    { key, method: "get", fields: ["name", "hours", "location", "services"] },
-  ],
-};
-const topics = [
-  {
-    title: "Opening hours",
-    field: "hours",
-    match: /\b(hours?|open|closes?|when)\b/i,
-  },
-  {
-    title: "Services",
-    field: "services",
-    match: /\b(offer|services?|classes|repairs?|workshops?)\b/i,
-  },
-  {
-    title: "Location",
-    field: "location",
-    match: /\b(location|address|where|find)\b/i,
-  },
-];
-const form = document.querySelector("#ask");
-const input = document.querySelector("#question");
-const thread = document.querySelector("#thread");
-function message(text, role, source = false) {
-  const item = document.createElement("div");
-  item.className = "msg " + role;
-  item.textContent = text;
+import { pickTopic, formatAnswer, readPublic } from "./answers.js";
+import { baseProfile, profile, styleAnswer, avatar } from "./profile.js";
+import { setupDrawing } from "./drawing.js";
+const $ = (s) => document.querySelector(s),
+  requested = new URLSearchParams(location.search).get("site") || "workshop";
+const thread = $("#thread");
+let assistant = baseProfile(),
+  project,
+  runtime,
+  cache = new Map(),
+  busy = false;
+function message(text, role, source) {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.textContent = text;
   if (source) {
-    const link = document.createElement("a");
-    link.href = path;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "Source · " + key + " ↗";
-    item.append(link);
+    const a = document.createElement("a");
+    a.href = source;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "Source · " + source;
+    el.append(a);
   }
-  thread.append(item);
+  if (thread.children.length >= 60) thread.firstElementChild.remove();
+  thread.append(el);
   thread.scrollTop = thread.scrollHeight;
+  return el;
 }
-let facts;
-async function load() {
-  const result = await fetch(path, {
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-  });
-  if (!result.ok) throw new Error("Data unavailable");
-  facts = pickPublicFields(
-    schema,
-    key,
-    schema.endpoints[0].fields,
-    await result.json(),
-  );
-  document.querySelector("#business").textContent = facts.name;
-  message(
-    "Welcome to " + facts.name + ". What would you like to know?",
-    "reply",
-  );
-  for (const topic of topics) {
-    const button = document.createElement("button");
-    button.textContent = topic.title;
-    button.addEventListener("click", () => answer(topic.title));
-    document.querySelector("#choices").append(button);
-  }
-  form.querySelector("button").disabled = false;
+function paint() {
+  avatar($("#portrait"), assistant);
+  $("#byline").textContent =
+    assistant.name + " · " + assistant.tone + " · " + assistant.persona;
 }
-function answer(text) {
-  const topic = topics.find((item) => item.match.test(text));
+window.addEventListener("message", (e) => {
+  if (
+    e.origin !== location.origin ||
+    e.source !== parent ||
+    e.data?.type !== "profile"
+  )
+    return;
+  try {
+    assistant = profile(e.data.profile);
+    paint();
+  } catch {}
+});
+async function answer(text, chosen) {
+  if (busy) return;
   message(text, "visitor");
-  if (topic) message(facts[topic.field] + ".", "reply", true);
-  else
+  busy = true;
+  $("#ask button").disabled = true;
+  try {
+    let topic = chosen || pickTopic(project, text);
+    if (!chosen && runtime.model && $("#use-model").checked) {
+      const r = await fetch("/service/classify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project: requested, question: text }),
+        signal: AbortSignal.timeout(32000),
+      });
+      if (!r.ok) throw Error();
+      const v = await r.json();
+      topic = project.topics.find((t) => t.title === v.title);
+    }
+    if (!topic) {
+      message(
+        "Please choose one of the topics below. I could not match this question to a public source.",
+        "reply",
+      );
+      return;
+    }
+    if (!topic.answer && !cache.has(topic.source))
+      cache.set(topic.source, await readPublic(topic.source));
     message(
-      "The public API covers opening hours, services and location. Please choose one of those topics.",
+      styleAnswer(assistant, formatAnswer(topic, cache.get(topic.source))),
+      "reply",
+      topic.source,
+    );
+  } catch {
+    message(
+      "The source or model is unavailable. Try a suggested question again.",
       "reply",
     );
+  } finally {
+    busy = false;
+    $("#ask button").disabled = false;
+  }
 }
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const question = input.value.trim();
-  if (facts && question) answer(question);
-  input.value = "";
-  input.focus();
+async function load() {
+  const [projects, mode] = await Promise.all([
+    readPublic("/projects.json"),
+    readPublic("/runtime.json"),
+  ]);
+  runtime = mode;
+  if (!Object.hasOwn(projects, requested)) throw Error();
+  project = projects[requested];
+  assistant = profile(project.profile || {});
+  paint();
+  $("#business").textContent = project.name;
+  $("#consent").hidden = !mode.model;
+  message(
+    "Welcome to " + project.name + ". What would you like to know?",
+    "reply",
+  );
+  for (const source of new Set(
+    project.topics.filter((t) => !t.answer).map((t) => t.source),
+  )) {
+    try {
+      cache.set(source, await readPublic(source));
+    } catch {}
+  }
+  for (const topic of project.topics) {
+    const b = document.createElement("button");
+    b.textContent = topic.title;
+    b.onclick = () => answer(topic.title, topic);
+    $("#choices").append(b);
+  }
+  $("#ask button").disabled = false;
+  if (parent !== window)
+    parent.postMessage({ type: "widget-ready" }, location.origin);
+}
+$("#ask").onsubmit = (e) => {
+  e.preventDefault();
+  const input = $("#question"),
+    text = input.value.trim();
+  if (project && text && !busy) {
+    input.value = "";
+    void answer(text);
+  }
+};
+setupDrawing((canvas) => {
+  const box = message("Annotated image · local attachment", "visitor");
+  box.append(canvas);
+  thread.scrollTop = thread.scrollHeight;
 });
 load().catch(() =>
-  message("Public data is unavailable. Reload to try again.", "reply"),
+  message(
+    "This project is unavailable. Check the project name and reload.",
+    "reply",
+  ),
 );

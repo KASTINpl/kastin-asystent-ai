@@ -26,6 +26,7 @@ before(async () => {
       ".mjs": "text/javascript",
       ".css": "text/css",
       ".json": "application/json",
+      ".png": "image/png",
     };
     if (!file.startsWith(root + path.sep)) return res.writeHead(404).end();
     try {
@@ -62,9 +63,9 @@ test("questions stay in the widget and reload clears the conversation", async ()
     const requests = [];
     page.on("request", (req) => requests.push(req.url()));
     await frame.getByRole("button", { name: "Opening hours" }).click();
-    await frame.getByText("Tuesday to Saturday, 09:00 to 17:00.").waitFor();
+    await frame.getByText("Wednesday to Sunday, 10:00 to 18:00.").waitFor();
     const source = frame.getByRole("link", { name: /Source/ });
-    assert.equal(await source.getAttribute("href"), "/api/workshop.json");
+    assert.equal(await source.getAttribute("href"), "/api/studio.json");
     await frame
       .getByLabel("Ask a question")
       .fill("Unique synthetic unknown topic");
@@ -100,6 +101,7 @@ test("public demo login, example threads and sign-out", async () => {
     await page.getByLabel("Login", { exact: true }).fill("demo");
     await page.getByLabel("Password").fill("demo");
     await page.getByRole("button", { name: "Enter demo panel" }).click();
+    await page.getByRole("button", { name: "Conversations" }).click();
     await page.getByRole("button", { name: /Pottery workshops/ }).click();
     await page.getByText("Which classes do you offer?").waitFor();
     await page.getByRole("button", { name: "Leave demo" }).click();
@@ -120,6 +122,117 @@ test("the script embed opens studio data and closes with Escape", async () => {
     await page.getByRole("button", { name: "Close chat" }).focus();
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("dialog").isVisible(), false);
+  } finally {
+    await page.close();
+  }
+});
+
+test("studio gives prices and policy sources and keeps a marked screenshot local", async () => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await p.goto(base + "/widget.html?site=studio");
+    await p.getByRole("button", { name: "Saturday classes" }).click();
+    await p.getByText(/Wheel basics · Saturday 10:00 · EUR 45/).waitFor();
+    await p.getByRole("button", { name: "Cancellation policy" }).click();
+    assert.equal(
+      await p
+        .getByRole("link", { name: /#cancellations/ })
+        .getAttribute("href"),
+      "/studio.html#cancellations",
+    );
+    await p.getByRole("button", { name: "Screenshot or drawing" }).click();
+    await p.getByRole("button", { name: "Sample screenshot" }).click();
+    await p.waitForFunction(
+      () => document.querySelector("#paper").width !== 640,
+    );
+    const requests = [];
+    p.on("request", (r) => requests.push(r.url()));
+    await p.getByRole("button", { name: "Mark centre" }).click();
+    await p.getByRole("button", { name: "Attach locally" }).click();
+    await p
+      .getByRole("img", { name: "Locally annotated screenshot or drawing" })
+      .waitFor();
+    assert.deepEqual(requests, []);
+    await p.reload();
+    assert.equal(await p.locator(".msg canvas").count(), 0);
+  } finally {
+    await p.close();
+  }
+});
+test("operator explores costs, cases, isolated project settings and public reads", async () => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await p.goto(base + "/panel.html");
+    await p.getByLabel("Login", { exact: true }).fill("demo");
+    await p.getByLabel("Password").fill("demo");
+    await p.getByRole("button", { name: "Enter demo panel" }).click();
+    await p.getByRole("heading", { name: "Cost dashboard" }).waitFor();
+    await p.getByRole("button", { name: "Cases", exact: true }).click();
+    await p.getByLabel("Case status").selectOption("Resolved");
+    await p
+      .getByRole("button", { name: "Project settings", exact: true })
+      .click();
+    await p.getByLabel("Assistant name").fill("Mira");
+    await p.getByLabel("Reply style").selectOption("Friendly");
+    await p.getByRole("button", { name: "Generate avatar" }).click();
+    await p.getByRole("button", { name: "Generate reply style" }).click();
+    await p.getByRole("button", { name: "Apply project settings" }).click();
+    await p
+      .frameLocator("iframe")
+      .getByText(/Mira · Friendly/)
+      .waitFor();
+    await p.getByLabel("Active project").selectOption("garden");
+    assert.equal(
+      await p.getByLabel("Assistant name").inputValue(),
+      "Studio guide",
+    );
+    await p.getByLabel("Active project").selectOption("studio");
+    assert.equal(await p.getByLabel("Assistant name").inputValue(), "Mira");
+    await p
+      .getByRole("button", { name: "Public sources", exact: true })
+      .click();
+    await p.getByRole("button", { name: "Read Saturday classes" }).click();
+    await p.getByText(/Wheel basics · Saturday/).waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  } finally {
+    await p.close();
+  }
+});
+
+test("the capture control stops its synthetic video track before attaching", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", {
+        value: async () => {
+          const c = document.createElement("canvas");
+          c.width = 320;
+          c.height = 180;
+          const cx = c.getContext("2d");
+          cx.fillRect(0, 0, 320, 180);
+          const stream = c.captureStream(10);
+          window.captureTrack = stream.getVideoTracks()[0];
+          setTimeout(() => cx.fillRect(10, 10, 5, 5), 20);
+          return stream;
+        },
+      });
+    });
+    await page.goto(base + "/widget.html?site=studio");
+    await page.getByRole("button", { name: "Screenshot or drawing" }).click();
+    await page.getByRole("button", { name: "Capture screen" }).click();
+    await page.waitForFunction(
+      () =>
+        window.captureTrack?.readyState === "ended" &&
+        document.querySelector("#paper").width === 320,
+    );
+    await page.getByRole("button", { name: "Attach locally" }).click();
+    await page
+      .getByRole("img", { name: "Locally annotated screenshot or drawing" })
+      .waitFor();
   } finally {
     await page.close();
   }

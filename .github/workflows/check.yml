@@ -23,3 +23,23 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:ui
       - run: npm audit --audit-level=high
+  mailbox:
+    runs-on: ubuntu-latest
+    services:
+      greenmail:
+        image: greenmail/standalone@sha256:d6db42a4fc258fec0948b1ae7b579fd06947cc92087c162ec0597972a6c36850
+        env:
+          GREENMAIL_OPTS: -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=bot:pass@demo.example,visitor:pass@demo.example
+        ports:
+          - 3025:3025
+          - 3143:3143
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node scripts/check-mail.mjs

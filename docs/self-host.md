@@ -1,0 +1,60 @@
+# Self-hosting
+
+Node.js 24 and npm are required. Run the application as a dedicated OS user. Keep configuration, account tokens, worker credentials and the SQLite database outside the checkout and the web root.
+
+## Static demo
+
+Run `npm ci && npm run build` and serve only `dist/` over HTTPS. Demo sign-in uses `demo` for both fields. The example workspace is public and all edits live in the tab. No database or model is needed. Vercel serves this mode.
+
+## Service and project owners
+
+1. Build the site. Run `npm run user:add -- alex` on the server for each owner. Give the printed access token to that owner through a private channel. The database stores its hash. To revoke access, stop the service and replace that user's digest with a new random value in the database.
+2. Run `npm start`. It listens on loopback, port 8080 by default. Put an HTTPS reverse proxy in front of it. Do not log request bodies, authorization headers or query strings. Apply request and connection limits at the proxy.
+3. Open `/manage.html` on your installation and enter the token. Create a project with a unique ID, a name and a catalog. Edit its avatar, reply style and email template. Use its ID in the embed script. Separate users can create projects against the same source. Only an owner can read or update private project settings. The public catalog includes the widget's visible profile and sources.
+4. The service stores settings, hashed tokens and daily usage totals in `~/.kastin-assistant/settings.sqlite`. Set `KASTIN_DB` to choose another private path. It does not store transcripts or screenshots. Demo cases and conversations remain fixtures. There is no live inbox in this edition.
+
+Project IDs use lowercase letters, digits and hyphens and must start with a letter. Keep accounts, the database and backups under the administrator's control.
+
+## Add a public source
+
+See `projects/studio.json`, its OpenAPI document and the fixture responses in `site/api/`. The third example, `garden.json`, uses the same widget without a JavaScript change.
+
+1. Add a local schema and a project configuration. Each topic chooses one schema GET path and specific scalar fields, or one local HTML section marked with `data-public-answer`. Terms match whole words in the browser. Order resolves overlaps.
+2. For static hosting, put **only public data** at the GET path. For text sections, use plain paragraphs directly inside the configured section. Rebuild when markup or schema changes.
+3. For live JSON on a dedicated server, set an administrator-controlled origin map, for example `KASTIN_SOURCE_ORIGINS='{"studio":"https://studio.example.org"}'`. The example domain is a placeholder. The same paths must exist there. The service serves only selected fields for those operations, with at most 20 records, 256 KiB upstream and a six-second timeout. It requires public HTTPS on port 443, checks DNS at connection time and rejects redirects. Questions never set a URL or HTTP method. No write operation or upstream credentials are supported.
+4. Keep every file under `site/` public. Do not put an internal response there and depend on a browser-side filter. Sources shown in the panel link to the same read as the widget.
+
+## One provider per installation
+
+The installation administrator selects **one** provider using server configuration. There is no project key field and no provider settings endpoint. Default mode is `offline`. On a model-enabled installation visitors can explicitly choose to send a question to the provider. Suggested questions, screenshots and drawings stay local. The model selects an approved topic. Source records, transcripts and images are never included in the classification request.
+
+| Mode             | Installation settings                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenAI Responses | Set `KASTIN_PROVIDER=openai`, `OPENAI_API_KEY` and `KASTIN_MODEL` on the service. It sends a request with `store: false`. Provider data policies still apply. |
+| Codex CLI        | Set `KASTIN_PROVIDER=codex` and `KASTIN_WORKER_SOCKET` on both processes.                                                                                     |
+| Claude Code CLI  | Use the same socket setup with `KASTIN_PROVIDER=claude`.                                                                                                      |
+
+For a CLI, provision a dedicated worker account or isolated container. Authenticate the CLI once using credentials that permit this use. Do not mount personal home directories, source repositories, production credentials or a Docker socket. Give only the service access to the private socket. A simple setup runs the service and the isolated worker with the same numeric UID and shares only the socket directory. In that private directory start `npm run worker` with an absolute socket path. Stop the worker before removing a stale socket.
+
+The worker launches a fixed executable without a shell in an empty temporary directory. Claude Code runs with an empty tool list and no session persistence. Codex requires a CLI supporting ephemeral sessions, a read-only sandbox and disabling shell tools. Check your installed CLI's help. Production isolation must also be enforced by the host. Restrict outbound access to the chosen provider. The worker has a 20-second deadline. There is no automatic switch to another provider. CI tests both worker protocols with fixture executables. It does not use a paid account.
+
+The service limits requests to two simultaneous calls, twelve starts per minute and 100 starts per UTC day across the installation. Set `KASTIN_DAILY_LIMIT` to change the daily limit. Set a spending limit with your provider. Unsuccessful attempts count towards the daily limit. Only daily call and token counts are stored. CLI workers return call counts without token totals. The cost chart on Vercel uses fictional rates and counts.
+
+## Dedicated bot mailbox
+
+Use an empty mailbox dedicated to the bot and approved senders. Use implicit TLS for both IMAP and SMTP. Keep all credentials on the server. Set these variables for the mail process only.
+
+| Setting                                                           | Meaning                                                        |
+| ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| `KASTIN_MAIL_PROJECT`                                             | Project ID for its sources, assistant style and email template |
+| `KASTIN_MAIL_ADDRESS`, `KASTIN_MAIL_USER`, `KASTIN_MAIL_PASSWORD` | Dedicated mailbox, optional separate login and secret          |
+| `KASTIN_MAIL_SENDERS`                                             | Comma-separated list of allowed sender addresses               |
+| `KASTIN_IMAP_HOST`, `KASTIN_SMTP_HOST`                            | Mail hosts with valid TLS certificates                         |
+| `KASTIN_IMAP_PORT`, `KASTIN_SMTP_PORT`                            | Optional ports, default 993 and 465                            |
+| `KASTIN_DB`, `KASTIN_SOURCE_ORIGINS`                              | Same settings store and approved origins as the web service    |
+
+Run `npm run mail:poll` once or on a schedule. It handles up to twenty unread messages per run. It uses local topic matching. It skips automated mail, attachments, unknown topics and messages larger than 64 KiB. Configure sender authentication at the mail provider. A From address alone is not proof of identity. The worker replies only to allowed addresses, never to an arbitrary Reply-To. A dedicated mailbox matters because processed or skipped messages are marked as seen.
+
+The mail host stores mail under its own retention policy. The local database stores opaque delivery receipts without message text. A pending receipt means the worker stopped before it could confirm delivery. Check the mailbox and provider records before changing its state. This prevents a second send after an uncertain SMTP result. Review receipt retention for your deployment.
+
+For an offline transport test, start the pinned GreenMail service from the `mailbox` job in `.github/workflows/check.yml`, with both ports bound to loopback. Run `npm run build && node scripts/check-mail.mjs`. Its sample passwords work only on the fictional test server. No production host is used.

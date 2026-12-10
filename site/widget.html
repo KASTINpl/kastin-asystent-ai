@@ -10,10 +10,15 @@
   <body class="widget">
     <main class="chat">
       <div class="chat-head">
-        <span class="star" aria-hidden="true">✳</span>
+        <canvas
+          id="portrait"
+          width="80"
+          height="80"
+          aria-hidden="true"
+        ></canvas>
         <div>
           <strong id="business">Public information</strong
-          ><small>Interactive demo · fictional data</small>
+          ><small><span id="byline">Public guide</span></small>
         </div>
       </div>
       <div
@@ -23,6 +28,32 @@
         aria-live="polite"
       ></div>
       <div id="choices" aria-label="Suggested questions"></div>
+      <div class="tools">
+        <button id="draw">Screenshot or drawing</button
+        ><label id="consent" hidden
+          ><input type="checkbox" id="use-model" /> Send my question to the
+          installation model</label
+        >
+      </div>
+      <dialog id="sketch" aria-labelledby="sketch-title">
+        <h2 id="sketch-title">Annotate an image</h2>
+        <p>
+          Draw here, try the studio screenshot or capture a window you choose.
+          Images stay in this tab.
+        </p>
+        <div class="actions">
+          <button id="sample">Sample screenshot</button
+          ><button id="capture">Capture screen</button>
+        </div>
+        <canvas id="paper" aria-label="Drawing area"></canvas>
+        <div class="actions">
+          <button id="mark">Mark centre</button
+          ><button id="undo-ink">Clear marks</button
+          ><button id="attach">Attach locally</button
+          ><button id="discard">Discard</button>
+        </div>
+        <small id="sketch-status" role="status"></small>
+      </dialog>
       <form id="ask">
         <label class="sr" for="question">Ask a question</label
         ><input
@@ -33,7 +64,9 @@
           required
         /><button aria-label="Send question" disabled>↑</button>
       </form>
-      <small class="fine">Chat stays in this window. Reload to clear.</small>
+      <small class="fine"
+        >No saved transcript. Reload to clear this window.</small
+      >
     </main>
     <script type="module" src="/widget.js"></script>
   </body>

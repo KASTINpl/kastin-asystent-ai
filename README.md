@@ -1,24 +1,34 @@
 # Kastin - Virtual AI Assistant
 
-**Kastin - Wirtualny asystent AI** lets website visitors ask about the public facts a site operator chooses to share. Try the opening hours, services or location of a fictional bicycle workshop. Each supported answer links to the JSON that supplied it.
+**Kastin - Wirtualny asystent AI** lets website visitors ask about the public facts a site operator chooses to share. Explore Saturday classes at a fictional pottery school. Each supported answer links to a published record or a paragraph in the school handbook.
 
 [Try the widget](https://kastin-asystent-ai.vercel.app/) · [Open the demo panel](https://kastin-asystent-ai.vercel.app/panel.html) · [Report a bug](https://github.com/KASTINpl/kastin-asystent-ai/issues/new/choose) · [MIT license](LICENSE)
 
-## Try the public demo
+## Try the pottery school
 
-1. Ask the workshop “When are you open?” and follow its source link.
-2. Visit the [pottery studio](https://kastin-asystent-ai.vercel.app/studio.html) and open its embedded chat. The same widget reads a separate fictional API response.
-3. Enter **demo** as both login and password in the operator panel. Browse three synthetic conversations. The sign-in is a public walkthrough, not an access control for private data.
+Open [Clay House Studio](https://kastin-asystent-ai.vercel.app/studio.html) and choose **Open chat**. Ask about Saturday classes. Compare the times and prices, then follow the cancellation policy to its paragraph on the studio page. Choose **Screenshot or drawing** to mark a sample screenshot or a window you select. Attach the image locally and reload to clear it.
 
-The widget matches topics locally. No model or API key is required. Each site has a fixed public JSON endpoint. The widget reads approved fields using the same projection helper as the CLI example. Unsupported questions get an explicit fallback.
+In the [demo workspace](https://kastin-asystent-ai.vercel.app/panel.html), sign in with **demo / demo**. Explore a seven-day cost dashboard, conversations and cases. Switch projects, generate an illustrated avatar and reply opening, and preview an email template. The public sources view runs the same reads as the widget. The costs, people, cases and inbox are fictional. Project edits disappear on sign-out or reload.
+
+## What runs where
+
+|                 | Hosted demo                                                                            | Dedicated server                                                                           |
+| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Public answers  | Three configured projects, OpenAPI reads, lists, source links and marked HTML sections | Same widget with optional live reads from approved HTTPS origins                           |
+| Projects        | Temporary settings and fictional users                                                 | Individual owner tokens, project creation, persistent settings and daily usage             |
+| Model           | Local topic matching, no account                                                       | Administrator selects one installation-wide provider: OpenAI, Codex CLI or Claude Code CLI |
+| Mail            | Plain-text template preview                                                            | Optional IMAP/SMTP bot with approved senders and threaded replies                          |
+| Inbox and cases | Interactive fictional examples                                                         | Demo examples only, no transcript store                                                    |
 
 ## Privacy
 
-The widget keeps the conversation in the page DOM. It sends no question, transcript or login input to a server and uses no cookies or browser storage. Reloading clears the conversation. The panel always shows built-in fictional examples. Your host still receives normal HTTP requests for the page, assets and public data and may keep access logs. Publish only public data at the source endpoint. Browser-side field selection cannot protect private fields in a public response.
+The public demo never sends questions, sign-in input, screenshots or drawings to a server. It uses no cookies or browser storage. The host still receives normal requests for pages and public sources. Any file published with the static site can be read by visitors.
+
+On a self-hosted installation a visitor can opt in to model-based topic selection. This sends their question to the installation provider. The mailbox is a separate channel with its own retention policy. See the [deployment and privacy guide](docs/self-host.md) before enabling either option.
 
 ## Self-host and embed
 
-Use Node.js 24 and npm to build the static application:
+Use Node.js 24. Build and serve the demo locally:
 
 ```sh
 npm ci
@@ -27,43 +37,44 @@ npm run build
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Open `http://localhost:8080`. For deployment on your dedicated server, copy the **contents of dist/** to the root of an HTTPS static site served by Nginx, Caddy or another web server. Serve JavaScript modules with a JavaScript MIME type. No application server or database is required. Configure your frame embedding policy for the websites you allow.
-
-Add the launcher to a host page, replacing the sample origin with your own:
+Serve the contents of `dist/` over HTTPS on your own server. To enable the optional service, follow the [self-hosting guide](docs/self-host.md). The demo login is public. Self-hosted owners use a separate workspace at `/manage.html`.
 
 ```html
 <script
   defer
   src="https://assistant.example.org/embed.js"
-  data-site="workshop"
+  data-site="studio"
 ></script>
 ```
 
-The host page must permit the script and iframe origin in its content security policy. The script creates an accessible dialog. Use `data-site="studio"` for the second fixture. To adapt the sources, change the public records in `site/api/` and the approved schema, topics and site selection in `site/widget.js`, then rebuild. Never include secrets in those files.
+Set your host's embedding and display capture policies for the origins you trust. Capture needs browser support, HTTPS and the visitor's permission. A sample screenshot and a blank canvas are available without screen access. Images are never sent to a model.
 
-## Developer toolkit
+## Source catalog and tests
+
+Add a project and schema under [projects/](projects/), choose approved GET fields or a public HTML section, and rebuild. The widget and panel use the compiled catalog. Try the third example at [the garden widget](https://kastin-asystent-ai.vercel.app/widget.html?site=garden). A self-hosted administrator can also configure a live public API origin. The operator never puts a model key in the widget or in an individual project.
 
 ```sh
 npm run catalog -- examples/workshop.json --read-only
 npm run demo
+npx playwright-core install chromium
+npm run test:ui
 ```
 
-The CLI reads a trusted local OpenAPI schema in JSON or YAML. The email threading helpers build reply subjects and bounded References headers. They do not connect to a mailbox.
-
-Browser tests exercise the widget, privacy behavior, script embed and demo panel. After building, run `npx playwright-core install chromium` and `npm run test:ui`. Set `DEMO_URL` to test an existing deployment. CI runs the unit and browser tests and a dependency audit. Dependabot checks npm and GitHub Actions weekly.
+CI covers field selection, owner isolation, model and worker contracts, the widget, screenshots, panel settings, and a local IMAP/SMTP round trip. Dependabot checks npm and GitHub Actions weekly.
 
 ## Project history
 
 Development started privately in September 2026. The original widget, API integration and email worker followed in October. Selected source changes retain their original author dates. Public tags mark actual releases of the extracted project.
 
-| Release                                                                     | Available features                                                            |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [1.0.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.0.0) | Local API catalog and email threading helpers                                 |
-| [1.1.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.1.0) | Read-only catalog filtering and field selection                               |
-| 1.2.0                                                                       | Self-hosted widget, two fictional public API sources and read-only demo panel |
+| Release                                                                     | Available features                                                                                                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [1.0.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.0.0) | Local API catalog and email threading helpers                                                                                   |
+| [1.1.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.1.0) | Read-only catalog filtering and field selection                                                                                 |
+| [1.2.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.2.0)                                                                       | Self-hosted widget, two fictional public API sources and read-only demo panel                                                   |
+| [1.3.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.3.0)                                                                       | Configurable API and page sources, local image annotations, project workspace and optional self-hosted model and email services |
 
 ## Roadmap
 
-Future work includes optional model and bot-mailbox adapters, storefront catalog integrations, a React wrapper for the widget, and a backend integration for website contact forms. These features are planned. The current public application can be used without connecting accounts or processing real correspondence.
+Future work includes storefront catalog integrations, a React wrapper for the widget and a backend integration for website contact forms. These features are planned. The current public application can be used without connecting accounts or processing real correspondence.
 
 See [contribution guidance](CONTRIBUTING.md) and [security reporting](SECURITY.md). Original code and documentation are MIT licensed. Third-party dependencies retain their own licenses.
