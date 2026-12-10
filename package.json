@@ -1,0 +1,17 @@
+{
+  "name": "kastin-asystent-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "catalog": "node src/catalog.mjs"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
+}
