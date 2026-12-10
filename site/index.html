@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Virtual AI Assistant · Kastin</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Kastin<span>✳</span></a>
+      <nav aria-label="Main">
+        <a href="/panel.html">Demo panel</a
+        ><a href="https://github.com/KASTINpl/kastin-asystent-ai">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Open source · MIT license</p>
+          <h1>Answers from<br />your public <em>API.</em></h1>
+          <p class="intro">
+            Give visitors a chat window for the facts you choose to share. Try
+            it with a fictional bicycle workshop.
+          </p>
+          <div class="actions">
+            <a class="button" href="#try" id="try-chat">Try the widget ↓</a
+            ><a href="/panel.html">Explore demo panel →</a>
+          </div>
+        </div>
+        <div class="preview" id="try">
+          <iframe
+            id="preview"
+            title="Workshop chat demo"
+            src="/widget.html?site=workshop"
+          ></iframe>
+        </div>
+      </section>
+      <section class="lower">
+        <div>
+          <h2>Run it on your server.</h2>
+          <p>
+            Serve the static build over HTTPS and embed the widget on your own
+            website. Visitors’ questions stay in the open chat window.
+          </p>
+          <a
+            href="https://github.com/KASTINpl/kastin-asystent-ai#self-host-and-embed"
+            >Self-hosting guide ↗</a
+          >
+        </div>
+        <div>
+          <h2>Follow the answer.</h2>
+          <p>
+            Each supported answer links to the public JSON that supplied it.
+            Switch to a pottery studio to try a different set of facts.
+          </p>
+          <a href="/studio.html">Visit the studio demo →</a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      Kastin · Virtual AI Assistant
+      <a href="https://github.com/KASTINpl/kastin-asystent-ai/blob/main/LICENSE"
+        >MIT license</a
+      >
+    </footer>
+    <script type="module" src="/home.js"></script>
+  </body>
+</html>

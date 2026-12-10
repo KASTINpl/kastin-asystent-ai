@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Demo operator panel · Kastin</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Kastin<span>✳</span></a>
+      <nav aria-label="Main">
+        <a href="/panel.html">Demo panel</a
+        ><a href="https://github.com/KASTINpl/kastin-asystent-ai">GitHub ↗</a>
+      </nav>
+    </header>
+    <main class="wrap panel">
+      <p class="eyebrow">Read-only demo · synthetic records</p>
+      <h1>Operator <em>desk.</em></h1>
+      <div id="gate" class="card">
+        <h2>Demo sign-in</h2>
+        <p>
+          Use <b>demo</b> for both fields. This public walkthrough contains
+          fictional conversations.
+        </p>
+        <form id="login">
+          <label>Login<input id="login-id" required autocomplete="off" /></label
+          ><label
+            >Password<input
+              id="login-password"
+              required
+              type="password"
+              autocomplete="off" /></label
+          ><button class="button" disabled>Enter demo panel</button
+          ><span id="error" role="alert"></span>
+        </form>
+      </div>
+      <section id="desk" hidden>
+        <div class="deskbar">
+          <strong>Example inbox</strong><button id="leave">Leave demo</button>
+        </div>
+        <div class="split">
+          <div id="records" aria-label="Example conversations"></div>
+          <article id="detail" class="card" aria-live="polite"></article>
+        </div>
+        <p class="fine">
+          These examples are built into the panel. Your widget conversation is
+          private to its tab and never appears here.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="/panel.js"></script>
+  </body>
+</html>

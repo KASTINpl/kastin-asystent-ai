@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Chat widget · Kastin</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="widget">
+    <main class="chat">
+      <div class="chat-head">
+        <span class="star" aria-hidden="true">✳</span>
+        <div>
+          <strong id="business">Public information</strong
+          ><small>Interactive demo · fictional data</small>
+        </div>
+      </div>
+      <div
+        id="thread"
+        role="log"
+        aria-label="Conversation"
+        aria-live="polite"
+      ></div>
+      <div id="choices" aria-label="Suggested questions"></div>
+      <form id="ask">
+        <label class="sr" for="question">Ask a question</label
+        ><input
+          id="question"
+          autocomplete="off"
+          maxlength="400"
+          placeholder="Ask a question…"
+          required
+        /><button aria-label="Send question" disabled>↑</button>
+      </form>
+      <small class="fine">Chat stays in this window. Reload to clear.</small>
+    </main>
+    <script type="module" src="/widget.js"></script>
+  </body>
+</html>

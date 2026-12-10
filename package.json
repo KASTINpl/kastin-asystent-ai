@@ -1,6 +1,6 @@
 {
   "name": "kastin-asystent-ai",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,9 +10,14 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "catalog": "node src/catalog.mjs",
-    "demo": "node examples/answer.mjs"
+    "demo": "node examples/answer.mjs",
+    "build": "node scripts/build-site.mjs",
+    "test:ui": "node --test e2e/demo.test.mjs"
   },
   "dependencies": {
     "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.64.1"
   }
 }
