@@ -2,7 +2,7 @@
 
 **Kastin - Wirtualny asystent AI** is a project for answering website visitors' questions from API data selected by the site operator. The first public releases contain standalone TypeScript modules from an application developed privately since September 2026.
 
-## Version 1.0
+## What you can run
 
 This release includes a local OpenAPI catalog reader and email threading helpers. Use the catalog to inspect the operations and response fields in a trusted JSON or YAML schema. The email helpers build reply subjects and References headers. Neither component opens a network connection or stores messages.
 
@@ -13,10 +13,18 @@ With Node.js 24 and npm installed, run:
 ```sh
 npm ci
 npm test
-npm run catalog -- examples/workshop.json
+npm run catalog -- examples/workshop.json --read-only
+npm run demo
 ```
 
-The example lists `GET /opening-hours` and `POST /appointments`. It only inspects the schema. All workshop data is fictional. Tests cover catalog output, reply subjects and bounded email reference chains.
+The filtered catalog lists `GET /opening-hours`. The demo reads the workshop fixture, selects its approved opening and closing times, and prints an answer with its source operation. Both commands run offline after installation. Omit `--read-only` to inspect all operations. Catalog inspection never executes an operation.
+
+## Releases
+
+| Release | Scope |
+| --- | --- |
+| [1.0.0](../../releases/tag/v1.0.0) | Local API catalog and email threading helpers |
+| [1.1.0](../../releases/tag/v1.1.0) | Read-only catalog filtering and a fictional workshop example with a field allowlist |
 
 ## History
 

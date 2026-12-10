@@ -23,3 +23,14 @@ test("a long reference chain keeps its root and latest parent", () => {
   assert.equal(refs[0], ids[0]);
   assert.equal(refs.at(-1), "<parent@example.test>");
 });
+
+test("the read-only catalog drops writes and preserves the public fields", async () => {
+  const { pickPublicFields } = await import("../src/public-fields.mjs");
+  const catalog = parseSpec(spec, true);
+  assert.deepEqual(catalog.endpoints.map(op => op.key), ["GET /opening-hours"]);
+  const record = { opens: "09:00", closes: "17:00", fixtureId: "demo" };
+  assert.deepEqual(pickPublicFields(catalog, "GET /opening-hours", ["opens"], record), { opens: "09:00" });
+  assert.throws(() => pickPublicFields(catalog, "GET /opening-hours", ["fixtureId"], record));
+  assert.throws(() => pickPublicFields(catalog, "POST /appointments", [], record));
+  assert.throws(() => pickPublicFields(catalog, "GET /opening-hours", ["opens"], { opens: {} }));
+});
