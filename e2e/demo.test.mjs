@@ -237,3 +237,47 @@ test("the capture control stops its synthetic video track before attaching", asy
     await page.close();
   }
 });
+test("owner grants, downgrades and revokes a demo collaborator", async () => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await p.goto(base + "/panel.html");
+    await p.getByLabel("Login", { exact: true }).fill("demo");
+    await p.getByLabel("Password").fill("demo");
+    await p.getByRole("button", { name: "Enter demo panel" }).click();
+    const actor = p.getByLabel("Demo account"),
+      tab = (name) => p.getByRole("button", { name, exact: true });
+    await actor.selectOption("alex");
+    await tab("Project access").click();
+    await p.getByLabel("Account ID").fill("tara");
+    await p.getByLabel("Access level").selectOption("editor");
+    await tab("Save access").click();
+    await p.getByText("tara · Read and write", { exact: true }).waitFor();
+    await actor.selectOption("tara");
+    await tab("Project settings").click();
+    await p.getByLabel("Assistant name").fill("Clay tutor");
+    await tab("Apply project settings").click();
+    await p.getByText("Project settings applied.").waitFor();
+    assert.equal(await tab("Project access").count(), 0);
+    await actor.selectOption("admin");
+    await tab("Project access").click();
+    await tab("Change tara").click();
+    await p.getByLabel("Access level").selectOption("viewer");
+    await tab("Save access").click();
+    await p.getByText("tara · Read only", { exact: true }).waitFor();
+    await actor.selectOption("tara");
+    await p.getByRole("heading", { name: "Clay tutor" }).waitFor();
+    assert.equal(await tab("Apply project settings").count(), 0);
+    await actor.selectOption("alex");
+    await tab("Project access").click();
+    await tab("Remove tara").click();
+    await p.getByText("Access removed for tara.").waitFor();
+    await actor.selectOption("tara");
+    await p.getByText(/No accessible projects/).waitFor();
+    assert.equal(await p.locator("#project option").count(), 0);
+    await p.getByLabel("New project name").fill("Tara studio");
+    await tab("Create demo project").click();
+    await p.getByLabel("Assistant name").waitFor();
+  } finally {
+    await p.close();
+  }
+});

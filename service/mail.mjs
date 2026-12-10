@@ -136,13 +136,13 @@ export async function pollMailbox(env = process.env) {
     skipped = 0;
   try {
     const base = JSON.parse(await readFile("dist/projects.json", "utf8")),
-      projects = db.publicCatalog(base),
       id = env.KASTIN_MAIL_PROJECT;
-    if (!Object.hasOwn(projects, id)) throw Error("Unknown mail project");
+    const project = db.publicProject(base, id);
+    if (!project) throw Error("Unknown mail project");
     const config = {
       bot,
       allow,
-      project: projects[id],
+      project,
       profile: db.mailProfile(id),
       load: sourceReader(base, JSON.parse(env.KASTIN_SOURCE_ORIGINS || "{}"))
         .load,

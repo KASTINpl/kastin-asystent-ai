@@ -6,12 +6,12 @@ Node.js 24 and npm are required. Run the application as a dedicated OS user. Kee
 
 Run `npm ci && npm run build` and serve only `dist/` over HTTPS. Demo sign-in uses `demo` for both fields. The example workspace is public and all edits live in the tab. No database or model is needed. Vercel serves this mode.
 
-## Service and project owners
+## Service and accounts
 
-1. Build the site. Run `npm run user:add -- alex` on the server for each owner. Give the printed access token to that owner through a private channel. The database stores its hash. To revoke access, stop the service and replace that user's digest with a new random value in the database.
+1. Build the site. Run `npm run user:add -- alex` on the server for each user. Give the printed access token to that user through a private channel. The database stores its hash. To revoke access, stop the service and replace that user's digest with a new random value in the database.
 2. Run `npm start`. It listens on loopback, port 8080 by default. Put an HTTPS reverse proxy in front of it. Do not log request bodies, authorization headers or query strings. Apply request and connection limits at the proxy.
-3. Open `/manage.html` on your installation and enter the token. Create a project with a unique ID, a name and a catalog. Edit its avatar, reply style and email template. Use its ID in the embed script. Separate users can create projects against the same source. Only an owner can read or update private project settings. The public catalog includes the widget's visible profile and sources.
-4. The service stores settings, hashed tokens and daily usage totals in `~/.kastin-assistant/settings.sqlite`. Set `KASTIN_DB` to choose another private path. It does not store transcripts or screenshots. Demo cases and conversations remain fixtures. There is no live inbox in this edition.
+3. Open `/manage.html` on your installation and enter the token. Create a project with a unique ID, a name and a catalog. Edit its avatar, reply style and email template. Use its ID in the embed script. Separate users can create projects against the same source. The owner or an installation administrator can share a project with an existing user for viewing or editing. See [roles, administrator setup and sharing](project-access.md). The public widget endpoint returns only the selected project's visible profile and sources.
+4. The service stores settings, hashed tokens, project memberships and daily usage totals in `~/.kastin-assistant/settings.sqlite`. Set `KASTIN_DB` to choose another private path. It does not store transcripts or screenshots. Demo cases and conversations remain fixtures. There is no live inbox in this edition.
 
 Project IDs use lowercase letters, digits and hyphens and must start with a letter. Keep accounts, the database and backups under the administrator's control.
 

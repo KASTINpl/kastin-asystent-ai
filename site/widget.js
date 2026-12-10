@@ -40,6 +40,18 @@ window.addEventListener("message", (e) => {
     return;
   try {
     assistant = profile(e.data.profile);
+    if (
+      project &&
+      typeof e.data.projectName === "string" &&
+      e.data.projectName.trim() &&
+      e.data.projectName.length <= 60
+    ) {
+      $("#business").textContent = e.data.projectName;
+      const greeting = thread.querySelector("[data-welcome]");
+      if (greeting)
+        greeting.textContent =
+          "Welcome to " + e.data.projectName + ". What would you like to know?";
+    }
     paint();
   } catch {}
 });
@@ -86,13 +98,17 @@ async function answer(text, chosen) {
   }
 }
 async function load() {
-  const [projects, mode] = await Promise.all([
-    readPublic("/projects.json"),
-    readPublic("/runtime.json"),
-  ]);
+  const mode = await readPublic("/runtime.json");
   runtime = mode;
-  if (!Object.hasOwn(projects, requested)) throw Error();
-  project = projects[requested];
+  if (mode.mode === "self-host") {
+    project = await readPublic(
+      "/service/widget/" + encodeURIComponent(requested),
+    );
+  } else {
+    const projects = await readPublic("/projects.json");
+    if (!Object.hasOwn(projects, requested)) throw Error();
+    project = projects[requested];
+  }
   assistant = profile(project.profile || {});
   paint();
   $("#business").textContent = project.name;
@@ -100,7 +116,7 @@ async function load() {
   message(
     "Welcome to " + project.name + ". What would you like to know?",
     "reply",
-  );
+  ).dataset.welcome = "";
   for (const source of new Set(
     project.topics.filter((t) => !t.answer).map((t) => t.source),
   )) {

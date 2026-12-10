@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
-import { openStore } from "./store.mjs";
+import { AccessError, openStore } from "./store.mjs";
 import { sourceReader } from "./sources.mjs";
 import { provider } from "./providers.mjs";
 import { readJSON } from "./wire.mjs";
@@ -39,14 +39,21 @@ export function app({
       if (req.method === "GET" && p === "/runtime.json")
         return send(200, { mode: "self-host", model: !!model });
       if (req.method === "GET" && p === "/projects.json")
-        return send(200, store.publicCatalog(base));
+        return send(200, base);
+      const widget = /^\/service\/widget\/([a-z][a-z0-9-]{0,39})$/.exec(p);
+      if (req.method === "GET" && widget) {
+        const project = store.publicProject(base, widget[1]);
+        return project
+          ? send(200, project)
+          : send(404, { error: "Project not found" });
+      }
       if (req.method === "POST" && p === "/service/classify") {
         if (!model) return send(503, { error: "Model disabled" });
         const b = await readJSON(req),
-          projects = store.publicCatalog(base);
+          project = store.publicProject(base, b.project);
         if (
           Object.keys(b).some((k) => !["project", "question"].includes(k)) ||
-          !Object.hasOwn(projects, b.project) ||
+          !project ||
           typeof b.question !== "string" ||
           !b.question.trim() ||
           b.question.length > 400
@@ -69,7 +76,7 @@ export function app({
         try {
           const result = await model(
             b.question,
-            projects[b.project].topics.map((t) => t.title),
+            project.topics.map((t) => t.title),
           );
           store.tokens(day, b.project, result.input, result.output);
           return send(200, { title: result.title });
@@ -83,9 +90,12 @@ export function app({
             req.headers.authorization || "",
           )?.[1],
         );
-        if (!user) return send(401, { error: "Owner token required" });
+        if (!user) return send(401, { error: "Account token required" });
+        if (req.method === "GET" && p === "/service/accounts")
+          return send(200, { accounts: store.accounts(user) });
         if (req.method === "GET" && p === "/service/projects")
           return send(200, {
+            account: { id: user, admin: store.admin(user) },
             projects: store.list(user),
             sources: Object.keys(base),
             usage: store.usage(user),
@@ -93,6 +103,29 @@ export function app({
         if (req.method === "POST" && p === "/service/projects") {
           store.create(user, await readJSON(req), base);
           return send(201, { created: true });
+        }
+        const team =
+          /^\/service\/projects\/([a-z][a-z0-9-]{0,39})\/members(?:\/([a-z][a-z0-9-]{0,39}))?$/.exec(
+            p,
+          );
+        if (team) {
+          const [, id, target] = team;
+          if (!target && req.method === "GET")
+            return send(200, { members: store.members(user, id) });
+          if (target && req.method === "PUT") {
+            const body = await readJSON(req);
+            if (
+              Object.keys(body).length !== 1 ||
+              !["viewer", "editor"].includes(body.role)
+            )
+              return send(400, { error: "Choose a sharing role" });
+            store.share(user, id, target, body.role);
+            return send(200, { saved: true });
+          }
+          if (target && req.method === "DELETE") {
+            store.share(user, id, target, null);
+            return send(200, { removed: true });
+          }
         }
         if (
           req.method === "PUT" &&
@@ -127,6 +160,8 @@ export function app({
       });
       res.end(data);
     } catch (error) {
+      if (error instanceof AccessError)
+        return send(error.status, { error: error.message });
       if (!res.headersSent)
         send(error.code === "ENOENT" ? 404 : 400, {
           error: "Request could not be completed",

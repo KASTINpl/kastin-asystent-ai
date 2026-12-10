@@ -10,15 +10,19 @@ Open [Clay House Studio](https://kastin-asystent-ai.vercel.app/studio.html) and 
 
 In the [demo workspace](https://kastin-asystent-ai.vercel.app/panel.html), sign in with **demo / demo**. Explore a seven-day cost dashboard, conversations and cases. Switch projects, generate an illustrated avatar and reply opening, and preview an email template. The public sources view runs the same reads as the widget. The costs, people, cases and inbox are fictional. Project edits disappear on sign-out or reload.
 
+### Try project sharing
+
+Choose **Alex** in the demo account switcher and open **Project access** for Clay House Studio. Give Tara **Read and write**, then switch to Tara and edit the assistant. Return to Alex and remove the grant. The studio disappears from Tara's workspace, while the administrator still sees all projects. The [permissions guide](docs/project-access.md) covers the roles and setup on your own server.
+
 ## What runs where
 
-|                 | Hosted demo                                                                            | Dedicated server                                                                           |
-| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Public answers  | Three configured projects, OpenAPI reads, lists, source links and marked HTML sections | Same widget with optional live reads from approved HTTPS origins                           |
-| Projects        | Temporary settings and fictional users                                                 | Individual owner tokens, project creation, persistent settings and daily usage             |
-| Model           | Local topic matching, no account                                                       | Administrator selects one installation-wide provider: OpenAI, Codex CLI or Claude Code CLI |
-| Mail            | Plain-text template preview                                                            | Optional IMAP/SMTP bot with approved senders and threaded replies                          |
-| Inbox and cases | Interactive fictional examples                                                         | Demo examples only, no transcript store                                                    |
+|                 | Hosted demo                                                                            | Dedicated server                                                                                |
+| --------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Public answers  | Three configured projects, OpenAPI reads, lists, source links and marked HTML sections | Same widget with optional live reads from approved HTTPS origins                                |
+| Projects        | Temporary settings and fictional users                                                 | Individual accounts, multiple assistants, read-only or editable shares and administrator access |
+| Model           | Local topic matching, no account                                                       | Administrator selects one installation-wide provider: OpenAI, Codex CLI or Claude Code CLI      |
+| Mail            | Plain-text template preview                                                            | Optional IMAP/SMTP bot with approved senders and threaded replies                               |
+| Inbox and cases | Interactive fictional examples                                                         | Demo examples only, no transcript store                                                         |
 
 ## Privacy
 
@@ -37,7 +41,7 @@ npm run build
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Serve the contents of `dist/` over HTTPS on your own server. To enable the optional service, follow the [self-hosting guide](docs/self-host.md). The demo login is public. Self-hosted owners use a separate workspace at `/manage.html`.
+Serve the contents of `dist/` over HTTPS on your own server. To enable the optional service, follow the [self-hosting guide](docs/self-host.md). The demo login is public. Self-hosted users and administrators use a separate workspace at `/manage.html`.
 
 ```html
 <script
@@ -58,9 +62,10 @@ npm run catalog -- examples/workshop.json --read-only
 npm run demo
 npx playwright-core install chromium
 npm run test:ui
+npm run test:access-ui
 ```
 
-CI covers field selection, owner isolation, model and worker contracts, the widget, screenshots, panel settings, and a local IMAP/SMTP round trip. Dependabot checks npm and GitHub Actions weekly.
+CI covers field selection, role changes, revocation, project isolation, model and worker contracts, the widget, screenshots, panel settings, and a local IMAP/SMTP round trip. Dependabot checks npm and GitHub Actions weekly.
 
 ## Project history
 
@@ -70,8 +75,9 @@ Development started privately in September 2026. The original widget, API integr
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | [1.0.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.0.0) | Local API catalog and email threading helpers                                                                                   |
 | [1.1.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.1.0) | Read-only catalog filtering and field selection                                                                                 |
-| [1.2.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.2.0)                                                                       | Self-hosted widget, two fictional public API sources and read-only demo panel                                                   |
-| [1.3.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.3.0)                                                                       | Configurable API and page sources, local image annotations, project workspace and optional self-hosted model and email services |
+| [1.2.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.2.0) | Self-hosted widget, two fictional public API sources and read-only demo panel                                                   |
+| [1.3.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.3.0) | Configurable API and page sources, local image annotations, project workspace and optional self-hosted model and email services |
+| [1.4.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.4.0) | Administrator workspace, account directory, project sharing and a role-switching demo                                           |
 
 ## Roadmap
 

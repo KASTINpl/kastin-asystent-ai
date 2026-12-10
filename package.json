@@ -1,6 +1,6 @@
 {
   "name": "kastin-asystent-ai",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -16,7 +16,9 @@
     "start": "node service/server.mjs",
     "user:add": "node scripts/add-user.mjs",
     "worker": "node service/worker.mjs",
-    "mail:poll": "node service/mail.mjs"
+    "mail:poll": "node service/mail.mjs",
+    "user:role": "node scripts/user-role.mjs",
+    "test:access-ui": "node --test e2e/self-host.test.mjs"
   },
   "dependencies": {
     "htmlparser2": "^12.0.0",

@@ -40,16 +40,25 @@
         <div class="deskbar">
           <div>
             <small>DEMO WORKSPACE</small><br /><strong
-              >Clay House operations</strong
+              >Project workspace</strong
             >
           </div>
+          <label
+            >Demo account
+            <select id="actor">
+              <option value="admin">Administrator</option>
+              <option value="alex">Alex</option>
+              <option value="sam">Sam</option>
+              <option value="tara">Tara</option>
+            </select></label
+          >
           <button id="leave">Leave demo</button>
         </div>
         <div class="workspace-grid">
           <aside>
             <nav class="tabs" aria-label="Workspace sections" id="tabs"></nav>
             <p class="fine">
-              Synthetic records. Changes expire when you leave.
+              Choose Alex and open Project access to try sharing the studio with Tara. Changes expire when you leave.
             </p>
           </aside>
           <div>
@@ -57,6 +66,7 @@
               >Active project
               <select id="project"></select
             ></label>
+            <p class="fine" id="role" role="status"></p>
             <section id="view" aria-live="polite"></section>
           </div>
         </div>

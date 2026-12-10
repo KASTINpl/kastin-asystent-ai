@@ -1,9 +1,19 @@
+import { canEdit, canShare, roleNames } from "./roles.js";
+import { readProfile, sharing } from "./sharing.js";
 import { baseProfile } from "./profile.js";
 import { editor, el, button, field, select } from "./settings-editor.js";
 import { readPublic, formatAnswer } from "./answers.js";
 const $ = (s) => document.querySelector(s),
   view = $("#view"),
   picker = $("#project");
+const accounts = ["admin", "alex", "sam", "tara"];
+let actor = "admin";
+const access = (r) =>
+  actor === "admin"
+    ? "admin"
+    : r?.owner === actor
+      ? "owner"
+      : r?.members.get(actor);
 let projects,
   records,
   current,
@@ -49,6 +59,7 @@ const sections = [
   "Cases",
   "Project settings",
   "Public sources",
+  "Project access",
   "Users and projects",
   "Installation",
 ];
@@ -71,14 +82,28 @@ window.addEventListener("message", (e) => {
 });
 function activate(which) {
   previewReady = null;
-  page = which;
+  const rec = records[current],
+    role = access(rec),
+    p = rec && projects[rec.source];
+  page = !rec
+    ? "Users and projects"
+    : (which === "Installation" && actor !== "admin") ||
+        (which === "Project access" && !canShare(role))
+      ? "Project settings"
+      : which;
   serial++;
   view.replaceChildren();
-  for (const b of $("#tabs").children)
+  for (const b of $("#tabs").children) {
+    b.hidden =
+      (b.textContent === "Installation" && actor !== "admin") ||
+      (b.textContent === "Project access" && !canShare(role)) ||
+      (!rec && b.textContent !== "Users and projects");
     b.setAttribute("aria-pressed", String(b.textContent === page));
-  const rec = records[current],
-    p = projects[rec.source];
-  picker.value = current;
+  }
+  $("#role").textContent = rec
+    ? "Current access: " + roleNames[role] + " · Owner: " + rec.owner
+    : "No accessible projects. Create your first project below.";
+  picker.value = current || "";
   if (page === "Cost dashboard") {
     heading(
       "01 / OVERVIEW",
@@ -105,7 +130,7 @@ function activate(which) {
     counts.forEach((v, i) => {
       const b = el("meter");
       b.min = 0;
-      b.max = Math.max(...counts);
+      b.max = Math.max(1, ...counts);
       b.value = v;
       b.setAttribute("aria-label", "Day " + (i + 1));
       const row = el("div");
@@ -127,6 +152,12 @@ function activate(which) {
         rec.name +
         ". Messages entered in the widget never appear here.",
     );
+    if (!rec.threads.length) {
+      view.append(
+        card(el("p", "No example conversations for this new project.")),
+      );
+      return;
+    }
     const detail = el("article");
     detail.className = "card";
     const list = el("div");
@@ -151,6 +182,10 @@ function activate(which) {
       "Cases",
       "Try the workflow with a fictional request. Status changes last for this demo session.",
     );
+    if (!rec.caseTitle) {
+      view.append(card(el("p", "No cases for this new project.")));
+      return;
+    }
     const c = card(
       el("small", "CASE 001 · " + rec.name),
       el("h3", rec.caseTitle),
@@ -161,6 +196,7 @@ function activate(which) {
     );
     const s = select(["Open", "In progress", "Resolved"]);
     s.value = rec.status;
+    s.disabled = !canEdit(role);
     s.onchange = () => (rec.status = s.value);
     c.append(field("Case status", s));
     view.append(c);
@@ -175,16 +211,18 @@ function activate(which) {
     frame.src = "/widget.html?site=" + rec.source;
     const apply = () =>
       frame.contentWindow?.postMessage(
-        { type: "profile", profile: rec.profile },
+        { type: "profile", profile: rec.profile, projectName: rec.name },
         location.origin,
       );
     previewReady = (source) => {
       if (source === frame.contentWindow) apply();
     };
-    editor(view, rec.profile, (v) => {
-      rec.profile = v;
-      apply();
-    });
+    if (canEdit(role))
+      editor(view, rec.profile, (v) => {
+        rec.profile = v;
+        apply();
+      });
+    else readProfile(view, rec.profile);
     view.append(el("h3", "Widget preview"), frame);
   } else if (page === "Public sources") {
     heading(
@@ -222,13 +260,43 @@ function activate(which) {
       );
       view.append(c);
     }
+  } else if (page === "Project access") {
+    heading(
+      "TEAM / PERMISSIONS",
+      "Project access",
+      "Try giving tara read and write, switch to Tara, then switch back to change or remove access. Fictional account IDs: alex, sam and tara.",
+    );
+    sharing(view, {
+      load: async () =>
+        Array.from(rec.members, ([user, role]) => ({ user, role })),
+      change: (id, grant) => {
+        if (
+          !canShare(access(rec)) ||
+          !accounts.includes(id) ||
+          id === rec.owner ||
+          id === "admin"
+        )
+          throw Error(
+            "Choose an existing collaborator other than the owner or administrator.",
+          );
+        if (grant) rec.members.set(id, grant);
+        else rec.members.delete(id);
+      },
+    });
   } else if (page === "Users and projects") {
     heading(
       "06 / DIRECTORY",
       "Users and projects",
       "Each fictional project has an owner and independent settings. Create an example to explore the split.",
     );
-    for (const v of Object.values(records))
+    if (actor === "admin")
+      view.append(
+        card(
+          el("h3", "Account directory"),
+          el("p", "Administrator · admin / Users · alex, sam, tara"),
+        ),
+      );
+    for (const v of Object.values(records).filter((r) => access(r)))
       view.append(
         card(
           el("strong", v.name),
@@ -239,27 +307,24 @@ function activate(which) {
         ),
       );
     const newName = el("input"),
-      owner = el("input"),
       source = select(Object.keys(projects));
-    newName.maxLength = owner.maxLength = 60;
+    newName.maxLength = 60;
     const info = el("p");
     info.setAttribute("role", "status");
     view.append(
       field("New project name", newName),
-      field("Fictional owner", owner),
+      el("p", "New projects belong to " + actor + "."),
       field("Source catalog", source),
       button("Create demo project", () => {
-        if (!newName.value.trim() || !owner.value.trim()) {
-          info.textContent = "Enter a project and owner name.";
+        if (!newName.value.trim()) {
+          info.textContent = "Enter a project name.";
           return;
         }
         const id = "demo-" + (Object.keys(records).length + 1);
-        records[id] = record(
-          source.value,
-          newName.value.trim(),
-          owner.value.trim(),
-        );
+        records[id] = record(source.value, newName.value.trim(), actor);
         records[id].factor = 0;
+        records[id].threads = [];
+        records[id].caseTitle = null;
         updatePicker();
         current = id;
         activate("Project settings");
@@ -294,6 +359,7 @@ function record(source, name, owner) {
     source,
     name,
     owner,
+    members: new Map(),
     factor: source === "studio" ? 2 : 1,
     profile: baseProfile(),
     status: "Open",
@@ -313,8 +379,16 @@ function record(source, name, owner) {
 function updatePicker() {
   picker.replaceChildren();
   for (const [id, r] of Object.entries(records))
-    picker.add(new Option(r.name, id));
+    if (access(r)) picker.add(new Option(r.name, id));
+  if (!Array.from(picker.options).some((o) => o.value === current))
+    current = picker.options[0]?.value;
+  picker.disabled = !picker.options.length;
 }
+$("#actor").onchange = () => {
+  actor = $("#actor").value;
+  updatePicker();
+  activate(page);
+};
 picker.onchange = () => {
   current = picker.value;
   activate(page);
@@ -334,9 +408,13 @@ $("#login").onsubmit = async (e) => {
     records = Object.fromEntries(
       Object.values(projects).map((p) => [
         p.id,
-        record(p.id, p.name, p.id === "studio" ? "Alex" : "Sam"),
+        record(p.id, p.name, p.id === "workshop" ? "sam" : "alex"),
       ]),
     );
+    records.studio?.members.set("tara", "viewer");
+    records.studio?.members.set("sam", "editor");
+    actor = "admin";
+    $("#actor").value = actor;
     current = "studio";
     updatePicker();
     $("#gate").hidden = true;
@@ -349,6 +427,7 @@ $("#login").onsubmit = async (e) => {
 };
 $("#leave").onclick = () => {
   serial++;
+  previewReady = null;
   records = null;
   view.replaceChildren();
   picker.replaceChildren();

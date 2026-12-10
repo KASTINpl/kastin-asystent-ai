@@ -560,3 +560,14 @@ textarea {
 .workspace .card small {
   overflow-wrap: anywhere;
 }
+.deskbar label {
+  min-width: 9rem;
+}
+@media (max-width: 600px) {
+  .deskbar {
+    flex-wrap: wrap;
+  }
+  .deskbar > div {
+    flex-basis: 100%;
+  }
+}

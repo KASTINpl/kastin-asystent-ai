@@ -57,7 +57,7 @@ test("remote reads use approved paths, scalar fields and public addresses", asyn
     { class: "A", time: "B", price: "C" },
   ]);
 });
-test("owners can create and edit only their projects and cannot set provider credentials", async (t) => {
+test("owners can create and edit their projects and cannot set provider credentials", async (t) => {
   const s = openStore(":memory:"),
     a = s.addUser("alex"),
     b = s.addUser("sam"),
@@ -99,7 +99,7 @@ test("owners can create and edit only their projects and cannot set provider cre
   assert.equal(
     (await api("/service/projects/my-studio", b, "PUT", { tone: "Formal" }))
       .status,
-    400,
+    404,
   );
   assert.equal(
     (
@@ -119,8 +119,10 @@ test("owners can create and edit only their projects and cannot set provider cre
     200,
   );
   const c = await (await api("/projects.json", "")).json();
-  assert.equal(c["my-studio"].profile.tone, "Formal");
-  assert.equal(c["my-studio"].profile.subject, undefined);
+  assert.equal(c["my-studio"], undefined);
+  const widget = await (await api("/service/widget/my-studio", "")).json();
+  assert.equal(widget.profile.tone, "Formal");
+  assert.equal(widget.profile.subject, undefined);
   const payload = { project: "my-studio", question: "Synthetic question" };
   assert.equal(
     (await api("/service/classify", "", "POST", payload)).status,
