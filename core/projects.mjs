@@ -16,12 +16,21 @@ function publicText(node) {
     return "";
   return node.children.map(publicText).join("");
 }
-const pathPattern = /^\/api\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/;
-export async function compileProject(config, dir = "projects", site = "site") {
+const pathPattern =
+  /^\/api\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
+export async function compileProject(
+  config,
+  dir = "demo/projects",
+  site = "demo",
+) {
   const { id, name, spec, topics } = config;
   if (
+    typeof id !== "string" ||
     !projectId.test(id) ||
-    !name ||
+    typeof name !== "string" ||
+    !name.trim() ||
+    name.length > 100 ||
+    typeof spec !== "string" ||
     !/^[\w-]+\.openapi\.json$/.test(spec) ||
     !Array.isArray(topics) ||
     !topics.length ||
@@ -40,11 +49,15 @@ export async function compileProject(config, dir = "projects", site = "site") {
       t.title.length > 120 ||
       !Array.isArray(t.terms) ||
       !t.terms.length ||
-      t.terms.some((v) => typeof v !== "string" || !v.trim())
+      t.terms.length > 64 ||
+      t.terms.some((v) => typeof v !== "string" || !v.trim() || v.length > 100)
     )
       throw Error("Invalid topic");
     if (t.section) {
-      if (!/^\/[\w-]+\.html#[\w-]+$/.test(t.section))
+      if (
+        typeof t.section !== "string" ||
+        !/^\/[\w-]+\.html#[\w-]+$/.test(t.section)
+      )
         throw Error("Invalid section");
       const [page, anchor] = t.section.split("#");
       const dom = parseDocument(await readFile(site + page, "utf8"));
@@ -95,7 +108,7 @@ export async function compileProject(config, dir = "projects", site = "site") {
   }
   return { id, name, topics: compiled };
 }
-export async function allProjects(dir = "projects", site = "site") {
+export async function allProjects(dir = "demo/projects", site = "demo") {
   const files = (await readdir(dir)).filter((f) => /^[\w-]+\.json$/.test(f));
   const result = {};
   for (const f of files) {

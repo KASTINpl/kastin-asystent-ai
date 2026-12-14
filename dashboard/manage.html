@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Project workspace · Kastin</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Kastin<span>✳</span></a
+      ><span>Self-hosted</span>
+    </header>
+    <main class="wrap panel">
+      <h1>Project <em>workspace.</em></h1>
+      <div id="gate" class="card">
+        <h2>Sign in</h2>
+        <p>Use the private token from your installation administrator.</p>
+        <form id="login">
+          <label
+            >Account access token<input
+              type="password"
+              id="token"
+              required
+              autocomplete="off"
+          /></label>
+          <button class="button" disabled>Open my projects</button>
+          <span id="error" role="alert"></span>
+        </form>
+      </div>
+      <section id="desk" class="workspace" hidden>
+        <div class="deskbar">
+          <strong id="account"></strong>
+          <button id="refresh">Refresh access</button>
+          <button id="leave">Sign out</button>
+        </div>
+        <p id="status" role="status"></p>
+        <div class="workspace-grid">
+          <aside>
+            <nav class="tabs" aria-label="Workspace sections" id="tabs"></nav>
+            <p class="fine">
+              Open Users and projects to create a project. Settings include the
+              widget embed code.
+            </p>
+          </aside>
+          <div>
+            <label class="picker"
+              >Active project
+              <select id="project"></select
+            ></label>
+            <p class="fine" id="role" role="status"></p>
+            <section id="view" aria-live="polite"></section>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/panel.js"></script>
+  </body>
+</html>

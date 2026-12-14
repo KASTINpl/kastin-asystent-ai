@@ -1,29 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { chromium } from "playwright-core";
-import { allProjects } from "../src/projects.mjs";
-import { openStore } from "../service/store.mjs";
-import { app } from "../service/server.mjs";
+import { allProjects } from "../core/projects.mjs";
+import { openStore } from "../backend/store.ts";
+import { app } from "../backend/server.ts";
 
 test("independent account sessions share, edit and revoke a website project", async (t) => {
   const store = openStore(":memory:"),
     base = await allProjects(),
     tokens = {};
-  for (const id of ["alex", "tara", "ops"]) tokens[id] = store.addUser(id);
-  store.setAdmin("ops", true);
+  for (const id of ["alex", "tara", "ops"])
+    tokens[id] = await store.addUser(id);
+  await store.setAdmin("ops", true);
   const server = app({ store, base, model: null });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
+  await server.listen({ port: 0, host: "127.0.0.1" });
   t.after(async () => {
-    await new Promise((ok) => server.close(ok));
-    store.db.close();
+    await server.close();
+    await store.close();
   });
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_EXECUTABLE || undefined,
   });
   t.after(() => browser.close());
-  const origin = "http://127.0.0.1:" + server.address().port;
+  const origin = "http://127.0.0.1:" + server.server.address().port;
   const login = async (id) => {
     const p = await browser.newPage();
     await p.goto(origin + "/manage.html");
@@ -35,26 +34,29 @@ test("independent account sessions share, edit and revoke a website project", as
   const a = await login("alex"),
     v = await login("tara"),
     admin = await login("ops");
-  const click = (p, name) =>
-    p.getByRole("button", { name, exact: true }).click();
+  const tab = (p, name) => p.getByRole("button", { name, exact: true }).click();
+  const selectProject = async (p, role) => {
+    await p.getByLabel("Active project").selectOption("my-studio");
+    await p.getByText("Current access: " + role, { exact: false }).waitFor();
+  };
   for (const [id, source] of [
     ["my-studio", "studio"],
     ["my-shop", "workshop"],
   ]) {
+    await tab(a, "Users and projects");
     await a.getByLabel("Project ID", { exact: true }).fill(id);
     await a.getByLabel("Project name").fill(id);
     await a.getByLabel("Approved source catalog").selectOption(source);
-    await click(a, "Create project");
-    await a.getByText(id + " · " + id + " · Owner", { exact: true }).waitFor();
+    await tab(a, "Create project");
+    await a.getByText('data-site="' + id + '"', { exact: false }).waitFor();
   }
-  await a.getByText("my-studio · my-studio · Owner").click();
-  await a.getByText("Manage project access", { exact: true }).last().click();
+  await selectProject(a, "Owner");
+  await tab(a, "Project access");
   const grant = async (role) => {
-    const form = a.locator("details[open] details[open]");
-    await form.getByLabel("Account ID").fill("tara");
-    await form.getByLabel("Access level").selectOption(role);
-    await form.getByRole("button", { name: "Save access" }).click();
-    await form
+    await a.getByLabel("Account ID").fill("tara");
+    await a.getByLabel("Access level").selectOption(role);
+    await tab(a, "Save access");
+    await a
       .getByText(
         "tara · " + (role === "viewer" ? "Read only" : "Read and write"),
         { exact: true },
@@ -62,16 +64,21 @@ test("independent account sessions share, edit and revoke a website project", as
       .waitFor();
   };
   await grant("viewer");
-  await click(v, "Refresh access");
-  await v.getByText("my-studio · my-studio · Read only").click();
+  await tab(v, "Refresh access");
+  await selectProject(v, "Read only");
+  await tab(v, "Project settings");
   assert.equal(await v.getByLabel("Assistant name").count(), 0);
   assert.equal(await v.getByText("my-shop", { exact: false }).count(), 0);
   await grant("editor");
-  await click(v, "Refresh access");
-  await v.getByText("my-studio · my-studio · Read and write").click();
+  await tab(v, "Refresh access");
+  await selectProject(v, "Read and write");
   await v.getByLabel("Assistant name").fill("Clay tutor");
-  await click(v, "Apply project settings");
+  await tab(v, "Apply project settings");
   await v.getByText("Project settings applied.").waitFor();
+  await v
+    .frameLocator("iframe")
+    .getByText(/Clay tutor ·/)
+    .waitFor();
   const widget = await browser.newPage();
   await widget.goto(origin + "/widget.html?site=my-studio");
   await widget.getByText(/Clay tutor ·/).waitFor();
@@ -79,15 +86,22 @@ test("independent account sessions share, edit and revoke a website project", as
   await widget.getByText(/Studio guide ·/).waitFor();
   await grant("viewer");
   await v.getByLabel("Assistant name").fill("Old form");
-  await click(v, "Apply project settings");
+  await tab(v, "Apply project settings");
   await v.getByText("Your role does not allow this action").waitFor();
-  await click(a, "Remove tara");
+  await tab(a, "Remove tara");
   await a.getByText("Access removed for tara.").waitFor();
-  await click(v, "Refresh access");
-  await v.getByText(/No projects yet/).waitFor();
-  await click(admin, "Refresh access");
-  await admin.getByText("my-studio · my-studio · Administrator").waitFor();
-  await admin.getByText("my-shop · my-shop · Administrator").waitFor();
+  await tab(v, "Refresh access");
+  await v.getByText(/No accessible projects/).waitFor();
+  await tab(admin, "Refresh access");
+  await admin
+    .getByRole("button", { name: "my-studio · my-studio · Administrator" })
+    .waitFor();
+  await admin
+    .getByRole("button", { name: "my-shop · my-shop · Administrator" })
+    .waitFor();
   await admin.getByText("Account directory", { exact: true }).click();
   await admin.getByText("alex · User · Projects owned: 2").waitFor();
+  await tab(admin, "Sign out");
+  await admin.getByLabel("Account access token").waitFor();
+  assert.equal(await admin.getByText(/my-studio/).count(), 0);
 });

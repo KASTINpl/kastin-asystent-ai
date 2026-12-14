@@ -1,0 +1,37 @@
+name: Deploy a reviewed release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: kastin-vps
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts && npm run typecheck && npm test && npm run build
+  deploy:
+    needs: check
+    environment: vps
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request deployment of the checked commit
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_KEY }}
+          HOST_KEY: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          set -eu
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$HOST_KEY" > "$dir/known_hosts"
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -i "$dir/key" -- "$TARGET" "$GITHUB_SHA"

@@ -1,9 +1,8 @@
-import { openStore } from "../service/store.mjs";
-import { defaultDB } from "../service/server.mjs";
+import { installationStore } from "../backend/store.ts";
 process.umask(0o077);
-const db = openStore(defaultDB());
+const db = await installationStore();
 try {
-  console.log(db.addUser(process.argv[2] || ""));
+  console.log(await db.addUser(process.argv[2] || ""));
 } finally {
-  db.db.close();
+  await db.close();
 }

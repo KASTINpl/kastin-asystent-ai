@@ -1,4 +1,5 @@
-import { pickTopic, formatAnswer, readPublic } from "./answers.js";
+import { connectChat } from "./chat-adapter.js";
+import { formatAnswer, readPublic } from "./answers.js";
 import { baseProfile, profile, styleAnswer, avatar } from "./profile.js";
 import { setupDrawing } from "./drawing.js";
 const $ = (s) => document.querySelector(s),
@@ -61,18 +62,8 @@ async function answer(text, chosen) {
   busy = true;
   $("#ask button").disabled = true;
   try {
-    let topic = chosen || pickTopic(project, text);
-    if (!chosen && runtime.model && $("#use-model").checked) {
-      const r = await fetch("/service/classify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ project: requested, question: text }),
-        signal: AbortSignal.timeout(32000),
-      });
-      if (!r.ok) throw Error();
-      const v = await r.json();
-      topic = project.topics.find((t) => t.title === v.title);
-    }
+    const topic =
+      chosen || (await runtime.classify(text, $("#use-model").checked));
     if (!topic) {
       message(
         "Please choose one of the topics below. I could not match this question to a public source.",
@@ -98,21 +89,12 @@ async function answer(text, chosen) {
   }
 }
 async function load() {
-  const mode = await readPublic("/runtime.json");
-  runtime = mode;
-  if (mode.mode === "self-host") {
-    project = await readPublic(
-      "/service/widget/" + encodeURIComponent(requested),
-    );
-  } else {
-    const projects = await readPublic("/projects.json");
-    if (!Object.hasOwn(projects, requested)) throw Error();
-    project = projects[requested];
-  }
+  runtime = await connectChat(requested);
+  project = runtime.project;
   assistant = profile(project.profile || {});
   paint();
   $("#business").textContent = project.name;
-  $("#consent").hidden = !mode.model;
+  $("#consent").hidden = !runtime.model;
   message(
     "Welcome to " + project.name + ". What would you like to know?",
     "reply",
@@ -129,6 +111,16 @@ async function load() {
     b.textContent = topic.title;
     b.onclick = () => answer(topic.title, topic);
     $("#choices").append(b);
+  }
+  if (runtime.suggestions?.length) {
+    const example = document.createElement("button");
+    let index = 0;
+    example.textContent = "Try a sample question";
+    example.onclick = () => {
+      const text = runtime.suggestions[index++ % runtime.suggestions.length];
+      void answer(text);
+    };
+    $("#choices").append(example);
   }
   $("#ask button").disabled = false;
   if (parent !== window)

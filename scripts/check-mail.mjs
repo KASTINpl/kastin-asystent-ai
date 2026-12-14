@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import { simpleParser } from "mailparser";
-import { pollMailbox } from "../service/mail.mjs";
+import { pollMailbox } from "../backend/mail.mjs";
 const dir = await mkdtemp(join(tmpdir(), "kastin-mail-test-")),
   bot = "bot@demo.example",
   visitor = "visitor@demo.example";

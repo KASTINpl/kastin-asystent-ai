@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { parseSpec, readSpecText } from "../src/openapi.ts";
-import { pickPublicFields } from "../src/public-fields.mjs";
+import { parseSpec, readSpecText } from "../core/openapi.ts";
+import { pickPublicFields } from "../core/public-fields.mjs";
 
 const schema = readFileSync(new URL("./workshop.json", import.meta.url), "utf8");
 const catalog = parseSpec(readSpecText(schema), true);

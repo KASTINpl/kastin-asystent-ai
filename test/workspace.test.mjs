@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allProjects, compileProject } from "../src/projects.mjs";
-import { formatAnswer, pickTopic } from "../site/answers.js";
-import { profile, baseProfile } from "../site/profile.js";
-import { openStore } from "../service/store.mjs";
-import { app } from "../service/server.mjs";
-import { provider } from "../service/providers.mjs";
-import { makeReply } from "../service/mail.mjs";
-import { publicIP, publicGet, sourceReader } from "../service/sources.mjs";
+import { allProjects, compileProject } from "../core/projects.mjs";
+import { formatAnswer, pickTopic } from "../core/answers.js";
+import { profile, baseProfile } from "../core/profile.js";
+import { openStore } from "../backend/store.ts";
+import { app } from "../backend/server.ts";
+import { provider } from "../backend/providers.mjs";
+import { makeReply } from "../backend/mail.mjs";
+import { publicIP, publicGet, sourceReader } from "../backend/sources.mjs";
 const base = await allProjects(),
   studio = base.studio;
 test("three independent catalogs include a list and a verified public page section", async () => {
@@ -59,21 +59,21 @@ test("remote reads use approved paths, scalar fields and public addresses", asyn
 });
 test("owners can create and edit their projects and cannot set provider credentials", async (t) => {
   const s = openStore(":memory:"),
-    a = s.addUser("alex"),
-    b = s.addUser("sam"),
+    a = await s.addUser("alex"),
+    b = await s.addUser("sam"),
     sv = app({
       store: s,
       base,
       model: async () => ({ title: "Services", input: 10, output: 2 }),
       dailyLimit: 1,
     });
-  await new Promise((ok) => sv.listen(0, "127.0.0.1", ok));
+  await sv.listen({ port: 0, host: "127.0.0.1" });
   t.after(async () => {
-    await new Promise((ok) => sv.close(ok));
-    s.db.close();
+    await sv.close();
+    await s.close();
   });
   const api = async (path, key, method = "GET", body) =>
-    fetch("http://127.0.0.1:" + sv.address().port + path, {
+    fetch("http://127.0.0.1:" + sv.server.address().port + path, {
       method,
       headers: {
         "Content-Type": "application/json",
@@ -190,4 +190,41 @@ test("mail replies use the project template and skip automated or unapproved mai
     null,
   );
   assert.throws(() => profile({ subject: "One\nTwo" }));
+});
+
+test("classification requires a question only and rejects attachments before model use", async (t) => {
+  const store = openStore(":memory:");
+  let calls = 0;
+  const server = app({
+    store,
+    base,
+    model: async () => {
+      calls++;
+      return { title: null, input: 1, output: 1 };
+    },
+  });
+  await server.listen({ port: 0, host: "127.0.0.1" });
+  t.after(async () => {
+    await server.close();
+    await store.close();
+  });
+  const classify = (body) =>
+    fetch(
+      "http://127.0.0.1:" + server.server.address().port + "/service/classify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+  const question = { project: "studio", question: "Hours?" };
+  for (const invalid of [
+    { ...question, image: "synthetic" },
+    { ...question, question: " " },
+    { ...question, question: "a".repeat(401) },
+  ])
+    assert.equal((await classify(invalid)).status, 400);
+  assert.equal(calls, 0);
+  assert.equal((await classify(question)).status, 200);
+  assert.equal(calls, 1);
 });

@@ -571,3 +571,18 @@ textarea {
     flex-basis: 100%;
   }
 }
+.workspace-grid > div,
+.workspace-grid > aside {
+  min-width: 0;
+}
+.workspace :is(select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.workspace :is(button, p, strong, summary, li) {
+  overflow-wrap: anywhere;
+}
+#choices {
+  max-height: 28dvh;
+  overflow-y: auto;
+}

@@ -1,62 +1,22 @@
 import { canEdit, canShare, roleNames } from "./roles.js";
 import { readProfile, sharing } from "./sharing.js";
-import { baseProfile } from "./profile.js";
+import { workspace } from "./workspace.js";
 import { editor, el, button, field, select } from "./settings-editor.js";
 import { readPublic, formatAnswer } from "./answers.js";
 const $ = (s) => document.querySelector(s),
   view = $("#view"),
   picker = $("#project");
-const accounts = ["admin", "alex", "sam", "tara"];
-let actor = "admin";
-const access = (r) =>
-  actor === "admin"
-    ? "admin"
-    : r?.owner === actor
-      ? "owner"
-      : r?.members.get(actor);
-let projects,
+const demo = !!$("#actor");
+let session,
+  data,
+  projects,
   records,
   current,
   page,
-  serial = 0;
-const dayCounts = [12, 19, 14, 24, 17, 28, 21];
-const samples = {
-  studio: [
-    [
-      "Pottery workshops",
-      "Which classes do you offer?",
-      "Hand-building classes, wheel workshops and open studio sessions.",
-    ],
-    [
-      "Saturday booking",
-      "Which Saturday class starts at 10:00?",
-      "Wheel basics starts at 10:00.",
-    ],
-  ],
-  workshop: [
-    [
-      "Opening hours",
-      "When can I visit?",
-      "Tuesday to Saturday, 09:00 to 17:00.",
-    ],
-    [
-      "Repair estimate",
-      "Can you estimate a repair?",
-      "An operator needs to check the repair.",
-    ],
-  ],
-  garden: [
-    [
-      "Plant care",
-      "Do you run potting classes?",
-      "Plant care and potting classes.",
-    ],
-  ],
-};
+  serial = 0,
+  request = 0;
 const sections = [
-  "Cost dashboard",
-  "Conversations",
-  "Cases",
+  ...(demo ? ["Cost dashboard", "Conversations", "Cases"] : ["Model usage"]),
   "Project settings",
   "Public sources",
   "Project access",
@@ -83,11 +43,11 @@ window.addEventListener("message", (e) => {
 function activate(which) {
   previewReady = null;
   const rec = records[current],
-    role = access(rec),
+    role = rec?.access,
     p = rec && projects[rec.source];
   page = !rec
     ? "Users and projects"
-    : (which === "Installation" && actor !== "admin") ||
+    : (which === "Installation" && !data.account.admin) ||
         (which === "Project access" && !canShare(role))
       ? "Project settings"
       : which;
@@ -95,7 +55,7 @@ function activate(which) {
   view.replaceChildren();
   for (const b of $("#tabs").children) {
     b.hidden =
-      (b.textContent === "Installation" && actor !== "admin") ||
+      (b.textContent === "Installation" && !data.account.admin) ||
       (b.textContent === "Project access" && !canShare(role)) ||
       (!rec && b.textContent !== "Users and projects");
     b.setAttribute("aria-pressed", String(b.textContent === page));
@@ -104,7 +64,30 @@ function activate(which) {
     ? "Current access: " + roleNames[role] + " · Owner: " + rec.owner
     : "No accessible projects. Create your first project below.";
   picker.value = current || "";
-  if (page === "Cost dashboard") {
+  if (page === "Model usage") {
+    heading(
+      "01 / OVERVIEW",
+      "Model usage",
+      "Daily totals for " + rec.name + ". CLI workers only report calls.",
+    );
+    const usage = data.usage.filter((u) => u.project === current);
+    if (!usage.length)
+      view.append(card(el("p", "No recent model calls for this project.")));
+    for (const u of usage)
+      view.append(
+        card(
+          el("strong", u.day),
+          el(
+            "p",
+            [
+              u.calls + " calls",
+              u.input + " input tokens",
+              u.output + " output tokens",
+            ].join(" · "),
+          ),
+        ),
+      );
+  } else if (page === "Cost dashboard") {
     heading(
       "01 / OVERVIEW",
       "Cost dashboard",
@@ -112,7 +95,7 @@ function activate(which) {
         rec.name +
         ". The public widget runs locally and incurs no model charges.",
     );
-    const counts = dayCounts.map((n) => n * rec.factor),
+    const counts = rec.counts,
       requests = counts.reduce((a, b) => a + b),
       tokens = requests * 240,
       spend = tokens * 0.000002;
@@ -197,32 +180,55 @@ function activate(which) {
     const s = select(["Open", "In progress", "Resolved"]);
     s.value = rec.status;
     s.disabled = !canEdit(role);
-    s.onchange = () => (rec.status = s.value);
+    s.onchange = () => {
+      rec.status = s.value;
+      session.setStatus(rec.id, s.value);
+    };
     c.append(field("Case status", s));
     view.append(c);
   } else if (page === "Project settings") {
     heading(
       "04 / PROJECT",
       "Project settings",
-      "Generate a local illustrated avatar, choose a voice and preview the email your project would send. No email leaves the demo.",
+      "Generate a local illustrated avatar, choose a voice and preview the email your project would send. The preview sends no email.",
     );
     const frame = el("iframe");
     frame.title = "Project widget preview";
-    frame.src = "/widget.html?site=" + rec.source;
-    const apply = () =>
+    frame.src = "/widget.html?site=" + (demo ? rec.source : rec.id);
+    const apply = () => {
+      const { name, tone, persona, seed, lead } = rec.profile;
       frame.contentWindow?.postMessage(
-        { type: "profile", profile: rec.profile, projectName: rec.name },
+        {
+          type: "profile",
+          profile: { name, tone, persona, seed, lead },
+          projectName: rec.name,
+        },
         location.origin,
       );
+    };
     previewReady = (source) => {
       if (source === frame.contentWindow) apply();
     };
     if (canEdit(role))
-      editor(view, rec.profile, (v) => {
+      editor(view, rec.profile, async (v) => {
+        await session.save(rec.id, v);
+        if (!frame.isConnected) return;
         rec.profile = v;
         apply();
       });
     else readProfile(view, rec.profile);
+    if (!demo) {
+      const link = el("a", "Open project widget");
+      link.href = frame.src;
+      view.append(
+        link,
+        el("h3", "Embed on your website"),
+        el(
+          "pre",
+          `<script defer src="${location.origin}/embed.js" data-site="${rec.id}"></script>`,
+        ),
+      );
+    }
     view.append(el("h3", "Widget preview"), frame);
   } else if (page === "Public sources") {
     heading(
@@ -231,6 +237,10 @@ function activate(which) {
       "These operations and page sections come from the same compiled catalog as the widget. Inspect the result of a real read.",
     );
     const token = serial;
+    if (!p) {
+      view.append(el("p", "Source catalog unavailable."));
+      return;
+    }
     for (const t of p.topics) {
       const c = card(
         el("small", t.answer ? "PAGE SECTION" : "APPROVED GET"),
@@ -264,87 +274,116 @@ function activate(which) {
     heading(
       "TEAM / PERMISSIONS",
       "Project access",
-      "Try giving tara read and write, switch to Tara, then switch back to change or remove access. Fictional account IDs: alex, sam and tara.",
+      demo
+        ? "Try giving tara read and write, switch to Tara, then switch back to change or remove access."
+        : "Share this project with another account on this installation.",
     );
-    sharing(view, {
-      load: async () =>
-        Array.from(rec.members, ([user, role]) => ({ user, role })),
-      change: (id, grant) => {
-        if (
-          !canShare(access(rec)) ||
-          !accounts.includes(id) ||
-          id === rec.owner ||
-          id === "admin"
-        )
-          throw Error(
-            "Choose an existing collaborator other than the owner or administrator.",
-          );
-        if (grant) rec.members.set(id, grant);
-        else rec.members.delete(id);
-      },
-    });
+    sharing(view, session.team(rec.id));
   } else if (page === "Users and projects") {
     heading(
       "06 / DIRECTORY",
       "Users and projects",
-      "Each fictional project has an owner and independent settings. Create an example to explore the split.",
+      "Each project has an owner and independent settings.",
     );
-    if (actor === "admin")
+    if (data.account.admin) {
+      const accounts = el("details");
+      accounts.append(el("summary", "Account directory"));
+      const list = el("ul");
+      accounts.append(list);
+      view.append(accounts);
+      accounts.ontoggle = async () => {
+        if (!accounts.open) return;
+        try {
+          const result = await session.accounts();
+          list.replaceChildren(
+            ...result.map((a) =>
+              el(
+                "li",
+                a.id +
+                  " · " +
+                  (a.admin ? "Administrator" : "User") +
+                  " · Projects owned: " +
+                  a.owned,
+              ),
+            ),
+          );
+        } catch (e) {
+          list.textContent = e.message;
+        }
+      };
+    }
+    for (const v of data.projects)
       view.append(
         card(
-          el("h3", "Account directory"),
-          el("p", "Administrator · admin / Users · alex, sam, tara"),
-        ),
-      );
-    for (const v of Object.values(records).filter((r) => access(r)))
-      view.append(
-        card(
-          el("strong", v.name),
+          button(v.name + " · " + v.id + " · " + roleNames[v.access], () => {
+            current = v.id;
+            activate("Project settings");
+          }),
           el(
             "small",
-            "Owner · " + v.owner + " / Source · " + projects[v.source].name,
+            "Owner · " +
+              v.owner +
+              " / Source · " +
+              (projects[v.source]?.name || v.source),
           ),
         ),
       );
     const newName = el("input"),
-      source = select(Object.keys(projects));
+      projectId = el("input"),
+      source = select(data.sources),
+      info = el("p");
     newName.maxLength = 60;
-    const info = el("p");
+    projectId.maxLength = 40;
     info.setAttribute("role", "status");
-    view.append(
-      field("New project name", newName),
-      el("p", "New projects belong to " + actor + "."),
-      field("Source catalog", source),
-      button("Create demo project", () => {
-        if (!newName.value.trim()) {
+    const form = card(el("h3", "New project"));
+    form.classList.add("editor");
+    if (!demo) form.append(field("Project ID", projectId));
+    form.append(
+      field(demo ? "New project name" : "Project name", newName),
+      el("p", "New projects belong to " + data.account.id + "."),
+      field("Approved source catalog", source),
+      button(demo ? "Create demo project" : "Create project", async (e) => {
+        const submit = e.currentTarget;
+        const id = projectId.value.trim(),
+          name = newName.value.trim();
+        if (!name) {
           info.textContent = "Enter a project name.";
           return;
         }
-        const id = "demo-" + (Object.keys(records).length + 1);
-        records[id] = record(source.value, newName.value.trim(), actor);
-        records[id].factor = 0;
-        records[id].threads = [];
-        records[id].caseTitle = null;
-        updatePicker();
-        current = id;
-        activate("Project settings");
+        submit.disabled = true;
+        try {
+          const created = await session.create({
+            id,
+            name,
+            source: source.value,
+          });
+          if (form.isConnected)
+            await refresh("Project settings", demo ? created : id);
+        } catch (e) {
+          info.textContent = e.message;
+        } finally {
+          submit.disabled = false;
+        }
       }),
       info,
     );
+    view.append(form);
   } else {
     heading(
       "07 / ADMIN ONLY",
       "Installation settings",
-      "The administrator connects one provider for the installation. Every project inherits it. Project owners cannot add provider keys.",
+      "The administrator connects one provider for the installation. Every project inherits it.",
     );
+    if (demo)
+      view.append(
+        card(
+          el("small", "PUBLIC DEMO"),
+          el("h3", "Local answers"),
+          el("p", "No external model or account is connected here."),
+        ),
+      );
     view.append(
       card(
-        el("small", "PUBLIC DEMO"),
-        el("h3", "Local answers"),
-        el("p", "No external model or account is connected here."),
-      ),
-      card(
-        el("small", "SELF-HOSTED OPTIONS"),
         el("h3", "OpenAI, Codex or Claude Code"),
         el(
           "p",
@@ -354,41 +393,41 @@ function activate(which) {
     );
   }
 }
-function record(source, name, owner) {
-  return {
-    source,
-    name,
-    owner,
-    members: new Map(),
-    factor: source === "studio" ? 2 : 1,
-    profile: baseProfile(),
-    status: "Open",
-    threads: samples[source] || [
-      [
-        "Public question",
-        "How does this work?",
-        "Answers come from public sources.",
-      ],
-    ],
-    caseTitle:
-      source === "studio"
-        ? "Move a workshop booking"
-        : "Review a visitor request",
-  };
-}
-function updatePicker() {
+
+async function refresh(which = page, id = current) {
+  const version = ++request;
+  const next = await session.list();
+  if (version !== request) return;
+  data = next;
+  records = Object.fromEntries(data.projects.map((r) => [r.id, r]));
   picker.replaceChildren();
-  for (const [id, r] of Object.entries(records))
-    if (access(r)) picker.add(new Option(r.name, id));
-  if (!Array.from(picker.options).some((o) => o.value === current))
-    current = picker.options[0]?.value;
+  for (const p of data.projects)
+    picker.add(
+      new Option(p.name + " · " + p.id + " · " + roleNames[p.access], p.id),
+    );
+  current = Object.hasOwn(records, id) ? id : picker.options[0]?.value;
   picker.disabled = !picker.options.length;
+  if (!demo)
+    $("#account").textContent =
+      "Signed in as " +
+      data.account.id +
+      (data.account.admin ? " · Administrator" : "");
+  activate(which);
 }
-$("#actor").onchange = () => {
-  actor = $("#actor").value;
-  updatePicker();
-  activate(page);
-};
+if (demo)
+  $("#actor").onchange = () => {
+    session.switchAccount($("#actor").value);
+    refresh();
+  };
+else
+  $("#refresh").onclick = async () => {
+    try {
+      await refresh();
+      $("#status").textContent = "";
+    } catch (e) {
+      $("#status").textContent = e.message;
+    }
+  };
 picker.onchange = () => {
   current = picker.value;
   activate(page);
@@ -399,39 +438,46 @@ $("#login button").disabled = false;
 $("#login").onsubmit = async (e) => {
   e.preventDefault();
   const valid =
-    $("#login-id").value === "demo" && $("#login-password").value === "demo";
+    !demo ||
+    ($("#login-id").value === "demo" && $("#login-password").value === "demo");
+  const token = demo ? null : $("#token").value;
   e.target.reset();
   $("#error").textContent = valid ? "" : "Use demo for both fields.";
   if (!valid) return;
+  $("#login button").disabled = true;
   try {
     projects = await readPublic("/projects.json");
-    records = Object.fromEntries(
-      Object.values(projects).map((p) => [
-        p.id,
-        record(p.id, p.name, p.id === "workshop" ? "sam" : "alex"),
-      ]),
+    session = workspace(demo ? projects : token);
+    if (demo) $("#actor").value = "admin";
+    await refresh(
+      demo ? "Cost dashboard" : "Users and projects",
+      demo ? "studio" : null,
     );
-    records.studio?.members.set("tara", "viewer");
-    records.studio?.members.set("sam", "editor");
-    actor = "admin";
-    $("#actor").value = actor;
-    current = "studio";
-    updatePicker();
     $("#gate").hidden = true;
     $("#desk").hidden = false;
-    activate("Cost dashboard");
-    $("#tabs button").focus();
-  } catch {
-    $("#error").textContent = "The demo catalog could not be loaded.";
+    $("#tabs button:not([hidden])").focus();
+  } catch (e) {
+    session = null;
+    $("#error").textContent = demo
+      ? "The demo catalog could not be loaded."
+      : e.message;
+  } finally {
+    $("#login button").disabled = false;
   }
 };
 $("#leave").onclick = () => {
+  request++;
   serial++;
   previewReady = null;
-  records = null;
+  session = data = records = current = null;
   view.replaceChildren();
   picker.replaceChildren();
+  $("#role").textContent = "";
+  if (!demo) {
+    $("#account").textContent = "";
+    $("#status").textContent = "";
+  }
   $("#desk").hidden = true;
   $("#gate").hidden = false;
-  $("#login-id").focus();
+  $(demo ? "#login-id" : "#token").focus();
 };

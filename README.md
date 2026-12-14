@@ -1,63 +1,77 @@
-# Kastin - Virtual AI Assistant
+# Kastin · Virtual AI Assistant
 
-**Kastin - Wirtualny asystent AI** lets website visitors ask about the public facts a site operator chooses to share. Explore Saturday classes at a fictional pottery school. Each supported answer links to a published record or a paragraph in the school handbook.
+Kastin is a self-hosted assistant for websites. It answers questions from selected public API fields and HTML paragraphs. Each answer links to its source. An optional model can select a topic. It never writes to the source API.
 
-[Try the widget](https://kastin-asystent-ai.vercel.app/) · [Open the demo panel](https://kastin-asystent-ai.vercel.app/panel.html) · [Report a bug](https://github.com/KASTINpl/kastin-asystent-ai/issues/new/choose) · [MIT license](LICENSE)
+[Try the public demo](https://kastin-asystent-ai.vercel.app/) · [Demo dashboard](https://kastin-asystent-ai.vercel.app/panel.html) · [VPS setup](docs/vps.md) · [API and adapters](docs/architecture.md) · [MIT](LICENSE)
 
-## Try the pottery school
+## Choose a runtime
 
-Open [Clay House Studio](https://kastin-asystent-ai.vercel.app/studio.html) and choose **Open chat**. Ask about Saturday classes. Compare the times and prices, then follow the cancellation policy to its paragraph on the studio page. Choose **Screenshot or drawing** to mark a sample screenshot or a window you select. Attach the image locally and reload to clear it.
+| Runtime                               | Entry point                                        | Data                                                       |
+| ------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
+| VPS example                           | [Docker Compose](deploy/compose.yaml) with Fastify | PostgreSQL 17 in a persistent volume                       |
+| Local server or existing installation | `npm start`                                        | SQLite at `~/.kastin-assistant/settings.sqlite` by default |
+| Static demo                           | Serve only `dist/`                                 | Three fictional catalogs and in-memory accounts            |
 
-In the [demo workspace](https://kastin-asystent-ai.vercel.app/panel.html), sign in with **demo / demo**. Explore a seven-day cost dashboard, conversations and cases. Switch projects, generate an illustrated avatar and reply opening, and preview an email template. The public sources view runs the same reads as the widget. The costs, people, cases and inbox are fictional. Project edits disappear on sign-out or reload.
+One Fastify 5 server runs on Node.js 24 with SQLite or PostgreSQL. The TypeScript API, account permissions and database layer share one lockfile. The dashboard opens at `/` or `/manage.html`. [Private plugins](docs/plugins.md) can add authenticated routes or supply an installation-wide model without changing the engine.
 
-### Try project sharing
+## Start locally
 
-Choose **Alex** in the demo account switcher and open **Project access** for Clay House Studio. Give Tara **Read and write**, then switch to Tara and edit the assistant. Return to Alex and remove the grant. The studio disappears from Tara's workspace, while the administrator still sees all projects. The [permissions guide](docs/project-access.md) covers the roles and setup on your own server.
-
-## What runs where
-
-|                 | Hosted demo                                                                            | Dedicated server                                                                                |
-| --------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Public answers  | Three configured projects, OpenAPI reads, lists, source links and marked HTML sections | Same widget with optional live reads from approved HTTPS origins                                |
-| Projects        | Temporary settings and fictional users                                                 | Individual accounts, multiple assistants, read-only or editable shares and administrator access |
-| Model           | Local topic matching, no account                                                       | Administrator selects one installation-wide provider: OpenAI, Codex CLI or Claude Code CLI      |
-| Mail            | Plain-text template preview                                                            | Optional IMAP/SMTP bot with approved senders and threaded replies                               |
-| Inbox and cases | Interactive fictional examples                                                         | Demo examples only, no transcript store                                                         |
-
-## Privacy
-
-The public demo never sends questions, sign-in input, screenshots or drawings to a server. It uses no cookies or browser storage. The host still receives normal requests for pages and public sources. Any file published with the static site can be read by visitors.
-
-On a self-hosted installation a visitor can opt in to model-based topic selection. This sends their question to the installation provider. The mailbox is a separate channel with its own retention policy. See the [deployment and privacy guide](docs/self-host.md) before enabling either option.
-
-## Self-host and embed
-
-Use Node.js 24. Build and serve the demo locally:
+Use Node.js 24 and run these commands from the repository root.
 
 ```sh
 npm ci
+npm run typecheck
 npm test
 npm run build
-python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+npm run user:add -- alex
+npm start
 ```
 
-Serve the contents of `dist/` over HTTPS on your own server. To enable the optional service, follow the [self-hosting guide](docs/self-host.md). The demo login is public. Self-hosted users and administrators use a separate workspace at `/manage.html`.
+Save the printed token privately. Open [the dashboard](http://127.0.0.1:8080/manage.html), enter the token and create a project called `my-studio` with the `studio` catalog. Select **Project settings** for the preview and embed code. **Public sources** shows which fields the assistant can read.
 
 ```html
 <script
   defer
   src="https://assistant.example.org/embed.js"
-  data-site="studio"
+  data-site="my-studio"
 ></script>
 ```
 
-Set your host's embedding and display capture policies for the origins you trust. Capture needs browser support, HTTPS and the visitor's permission. A sample screenshot and a blank canvas are available without screen access. Images are never sent to a model.
+Use the origin of your installation. The script opens the widget in an iframe. Only enable display capture for origins you trust. A visitor can attach an annotated screenshot locally without sending it to the server.
 
-## Source catalog and tests
+For a new VPS, follow [the Compose and GitHub Actions guide](docs/vps.md). It covers secret generation, first login, updates, backups and a manual deploy example. Existing SQLite users can keep the same file. Switching database drivers does not move data.
 
-Add a project and schema under [projects/](projects/), choose approved GET fields or a public HTML section, and rebuild. The widget and panel use the compiled catalog. Try the third example at [the garden widget](https://kastin-asystent-ai.vercel.app/widget.html?site=garden). A self-hosted administrator can also configure a live public API origin. The operator never puts a model key in the widget or in an individual project.
+## Source layout
+
+| Directory                | Responsibility                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| [backend/](backend/)     | Fastify API, typed plugin contract, SQL, model providers, CLI worker and mail        |
+| [core/](core/)           | OpenAPI compiler, public field selection, answer formatting, profiles and role rules |
+| [dashboard/](dashboard/) | Project picker, settings, sharing, usage, sources and authenticated HTTP adapter     |
+| [web-chat/](web-chat/)   | Embed script, chat UI, local drawing and opt-in model adapter                        |
+| [demo/](demo/)           | Landing page, example website, fictional records and browser adapters                |
+| [scripts/](scripts/)     | Static build, account commands and mail checks                                       |
+| [deploy/](deploy/)       | Container build, local database setup and an inactive deployment example             |
+
+Read [the developer guide](docs/architecture.md) to add an adapter or extend the engine in a separate application. [Source configuration, providers and mail](docs/self-host.md) and [project access](docs/project-access.md) cover installation settings.
+
+## Explore the demo without credentials
 
 ```sh
+npm run build -- --demo-only
+python3 -m http.server 8081 --bind 127.0.0.1 --directory dist
+```
+
+Open [the demo](http://127.0.0.1:8081/). Choose **Try a sample question** or type “Can I get my money back?” and follow the cancellation policy link. Sign in at [the demo panel](http://127.0.0.1:8081/panel.html) with **demo / demo**. Switch accounts, edit a project and try its widget. Costs, conversations and cases are synthetic. Reloading or signing out clears edits.
+
+The demo never sends questions, sign-in input, drawings or screenshots to a server. It uses no cookies or browser storage. The host still receives normal page and source requests. Treat every file in `dist/` as public.
+
+On a self-hosted server, explicit model selection sends the typed question and approved topic titles to the installation provider. The API stores daily usage totals. There is no transcript store or live case inbox. Mail has its own [retention rules](docs/self-host.md#dedicated-bot-mailbox).
+
+## Development checks
+
+```sh
+npm run --silent openapi
 npm run catalog -- examples/workshop.json --read-only
 npm run demo
 npx playwright-core install chromium
@@ -65,11 +79,11 @@ npm run test:ui
 npm run test:access-ui
 ```
 
-CI covers field selection, role changes, revocation, project isolation, model and worker contracts, the widget, screenshots, panel settings, and a local IMAP/SMTP round trip. Dependabot checks npm and GitHub Actions weekly.
+The browser tests use the last build. Run `npm run build` first. The [CI jobs](.github/workflows/check.yml) also run PostgreSQL and an IMAP/SMTP round trip with disposable services. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
 ## Project history
 
-Development started privately in September 2026. The original widget, API integration and email worker followed in October. Selected source changes retain their original author dates. Public tags mark actual releases of the extracted project.
+Version 1.5.0 adds Fastify, the TypeScript plugin API, PostgreSQL and Docker Compose. The dashboard and widget use separate adapters for the static demo and live service. The table covers earlier releases.
 
 | Release                                                                     | Available features                                                                                                              |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,9 +92,3 @@ Development started privately in September 2026. The original widget, API integr
 | [1.2.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.2.0) | Self-hosted widget, two fictional public API sources and read-only demo panel                                                   |
 | [1.3.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.3.0) | Configurable API and page sources, local image annotations, project workspace and optional self-hosted model and email services |
 | [1.4.0](https://github.com/KASTINpl/kastin-asystent-ai/releases/tag/v1.4.0) | Administrator workspace, account directory, project sharing and a role-switching demo                                           |
-
-## Roadmap
-
-Future work includes storefront catalog integrations, a React wrapper for the widget and a backend integration for website contact forms. These features are planned. The current public application can be used without connecting accounts or processing real correspondence.
-
-See [contribution guidance](CONTRIBUTING.md) and [security reporting](SECURITY.md). Original code and documentation are MIT licensed. Third-party dependencies retain their own licenses.

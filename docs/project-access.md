@@ -13,7 +13,7 @@ Roles apply per project. An owner of one site can be a viewer of another. Only a
 
 ## Share a project
 
-1. On a self-hosted installation, sign in at `/manage.html` with your account token. Open the project and choose **Manage project access**.
+1. On a self-hosted installation, sign in at `/manage.html` with your account token. Select the project and choose **Project access**.
 2. Enter the exact **account ID** of an existing user and choose **Read only** or **Read and write**. Select **Save access**. No email invitation or public sharing link is created.
 3. The collaborator signs in with their own token. They can select **Refresh access** if the workspace was already open.
 4. To change the role, select **Change** beside the account, choose the new role and save. **Remove** revokes the grant. The server checks permissions on every new request. Revocation does not erase information already displayed or copied.
@@ -28,4 +28,4 @@ Open the [demo workspace](https://kastin-asystent-ai.vercel.app/panel.html) and 
 2. Change Tara to **Read and write** and save. Switch to **Tara**, open **Project settings**, and change the assistant name. Tara cannot grant anyone else access.
 3. Switch back to **Alex** and remove Tara. Switch to **Tara** again. The studio disappears. **Administrator** still sees every project.
 
-The public account switcher simulates several users in one tab. Signing out or reloading resets the example. Real installations authenticate each person separately and store grants in SQLite.
+The public account switcher simulates several users in one tab. Signing out or reloading resets the example. Real installations authenticate each person separately and store grants in SQLite or PostgreSQL. Run the account commands inside the API container when using [Compose](vps.md).

@@ -71,6 +71,12 @@ test("questions stay in the widget and reload clears the conversation", async ()
       .fill("Unique synthetic unknown topic");
     await frame.getByLabel("Ask a question").press("Enter");
     await frame.getByText(/Please choose one/).waitFor();
+    await frame.getByRole("button", { name: "Try a sample question" }).click();
+    await frame.getByText("How much is a wheel lesson?").waitFor();
+    await frame.getByText(/Wheel basics · Saturday 10:00/).waitFor();
+    await frame.getByLabel("Ask a question").fill("Can I get my money back?");
+    await frame.getByLabel("Ask a question").press("Enter");
+    await frame.getByText(/48 hours/).waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(await page.context().storageState(), {
       cookies: [],

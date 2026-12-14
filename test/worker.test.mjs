@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { provider } from "../service/providers.mjs";
+import { provider } from "../backend/providers.mjs";
 for (const mode of ["claude", "codex"])
   test(
     mode +
@@ -29,7 +29,7 @@ for (const mode of ["claude", "codex"])
         ';process.stdout.write(safe && text.includes("Visitor question") ? "1" : "missing");})();';
       await writeFile(bin, fixture);
       await chmod(bin, 0o700);
-      const child = spawn(process.execPath, [resolve("service/worker.mjs")], {
+      const child = spawn(process.execPath, [resolve("backend/worker.mjs")], {
           env,
           stdio: "ignore",
         }),

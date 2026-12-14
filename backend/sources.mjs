@@ -1,3 +1,6 @@
+import { publicRoutes, selectRecords } from "../core/sources.mjs";
+import { allProjects } from "../core/projects.mjs";
+import { resolve, isAbsolute } from "node:path";
 import https from "node:https";
 import { lookup } from "node:dns";
 import { isIP } from "node:net";
@@ -59,48 +62,57 @@ export function publicGet(url) {
     req.on("error", fail);
   });
 }
-export function sourceReader(catalog, origins = {}, get = publicGet) {
-  const routes = new Map();
-  for (const [id, origin] of Object.entries(origins)) {
-    const url = new URL(origin);
-    if (
-      url.protocol !== "https:" ||
-      url.origin !== origin ||
-      !Object.hasOwn(catalog, id)
-    )
-      throw Error("Invalid source origin");
-    for (const t of catalog[id].topics.filter((t) => !t.answer)) {
-      const prev = routes.get(t.source);
-      if (prev && prev.origin !== origin)
-        throw Error("Conflicting public source origins");
-      routes.set(t.source, {
-        origin,
-        fields: [...new Set([...(prev?.fields || []), ...t.fields])],
-        recordsPath: t.recordsPath,
-      });
-    }
-  }
+export function sourceReader(
+  catalog,
+  origins = {},
+  get = publicGet,
+  root = "build/self-host",
+) {
+  const routes = publicRoutes(catalog, origins);
   async function load(path) {
     const rule = routes.get(path);
-    if (!rule) return JSON.parse(await readFile("dist" + path, "utf8"));
-    const body = await get(new URL(path, rule.origin));
-    const rows = rule.recordsPath ? body?.[rule.recordsPath] : body;
-    const project = (r) =>
-      Object.fromEntries(
-        rule.fields.map((k) => {
-          if (
-            !r ||
-            !Object.hasOwn(r, k) ||
-            !["number", "boolean", "string"].includes(typeof r[k])
-          )
-            throw Error("Invalid record");
-          return [k, typeof r[k] === "string" ? r[k].slice(0, 500) : r[k]];
-        }),
-      );
-    if (rule.recordsPath === null) return project(rows);
-    if (!Array.isArray(rows)) throw Error("Invalid record list");
-    const result = rows.slice(0, 20).map(project);
-    return rule.recordsPath ? { [rule.recordsPath]: result } : result;
+    if (!rule) throw Error("Unknown source");
+    const body = rule.origin
+      ? await get(new URL(path, rule.origin))
+      : JSON.parse(await readFile(root + path, "utf8"));
+    return selectRecords(rule, body);
   }
   return { routes, load };
+}
+
+export async function installationSources(env = process.env) {
+  const dir = env.KASTIN_CATALOG_DIR;
+  if (dir && !isAbsolute(dir)) throw Error("Use an absolute catalog directory");
+  const root = dir ? resolve(dir, "public") : "build/self-host";
+  const base = dir
+    ? await allProjects(resolve(dir, "projects"), root)
+    : JSON.parse(await readFile(root + "/projects.json", "utf8"));
+  if (!Object.keys(base).length) throw Error("Empty public catalog");
+  const pages = new Map();
+  if (dir) {
+    for (const project of Object.values(base)) {
+      for (const t of project.topics.filter((t) => t.answer)) {
+        const [page, anchor] = t.source.split("#");
+        if (
+          [
+            "/widget.html",
+            "/manage.html",
+            "/panel.html",
+            "/index.html",
+          ].includes(page)
+        )
+          throw Error("Section conflicts with an application page");
+        const sections = pages.get(page) || new Map();
+        sections.set(anchor, t.answer);
+        pages.set(page, sections);
+      }
+    }
+  }
+  const sources = sourceReader(
+    base,
+    JSON.parse(env.KASTIN_SOURCE_ORIGINS || "{}"),
+    publicGet,
+    root,
+  );
+  return { base, sources, pages, custom: !!dir };
 }

@@ -1,21 +1,19 @@
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import { simpleParser } from "mailparser";
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { pickTopic, formatAnswer } from "../site/answers.js";
-import { styleAnswer, template } from "../site/profile.js";
+import { pickTopic, formatAnswer } from "../core/answers.js";
+import { styleAnswer, template } from "../core/profile.js";
 import {
   findRefs,
   replySubject,
   buildReferences,
   parseReferences,
-} from "../src/thread.ts";
-import { sourceReader } from "./sources.mjs";
-import { openStore } from "./store.mjs";
-import { defaultDB } from "./server.mjs";
+} from "../core/thread.ts";
+import { installationSources } from "./sources.mjs";
+import { installationStore } from "./store.ts";
 const address = /^[\w.+-]+@[a-z\d.-]+\.[a-z]{2,}$/i;
 export async function makeReply(raw, { bot, allow, project, profile, load }) {
   if (raw.length > 65536) return null;
@@ -131,25 +129,21 @@ export async function pollMailbox(env = process.env) {
     connectionTimeout: 8000,
     socketTimeout: 15000,
   });
-  const db = openStore(env.KASTIN_DB || defaultDB());
+  const db = await installationStore(env);
   let sent = 0,
     skipped = 0;
   try {
-    const base = JSON.parse(await readFile("dist/projects.json", "utf8")),
+    const { base, sources } = await installationSources(env),
       id = env.KASTIN_MAIL_PROJECT;
-    const project = db.publicProject(base, id);
+    const project = await db.publicProject(base, id);
     if (!project) throw Error("Unknown mail project");
     const config = {
       bot,
       allow,
       project,
-      profile: db.mailProfile(id),
-      load: sourceReader(base, JSON.parse(env.KASTIN_SOURCE_ORIGINS || "{}"))
-        .load,
+      profile: await db.mailProfile(id),
+      load: sources.load,
     };
-    db.db.exec(
-      "CREATE TABLE IF NOT EXISTS mail_receipts(id TEXT PRIMARY KEY, state TEXT NOT NULL)",
-    );
     await imap.connect();
     const box = await imap.mailboxOpen("INBOX");
     const unread = await imap.search({ seen: false }, { uid: true });
@@ -157,11 +151,8 @@ export async function pollMailbox(env = process.env) {
       const key = createHash("sha256")
         .update([ih, bot, box.uidValidity, uid].join("/"))
         .digest("hex");
-      const prior = db.db
-        .prepare("SELECT state FROM mail_receipts WHERE id=?")
-        .get(key);
-      if (prior?.state === "pending")
-        throw Error("Delivery requires operator review");
+      const prior = await db.receipt(key);
+      if (prior === "pending") throw Error("Delivery requires operator review");
       if (!prior) {
         const size = await imap.fetchOne(uid, { size: true }, { uid: true });
         if (!size) continue;
@@ -170,18 +161,9 @@ export async function pollMailbox(env = process.env) {
           (await imap.fetchOne(uid, { source: true }, { uid: true }));
         const reply = msg && (await makeReply(msg.source, config));
         if (reply) {
-          if (
-            !db.db
-              .prepare(
-                "INSERT OR IGNORE INTO mail_receipts VALUES(?,'pending')",
-              )
-              .run(key).changes
-          )
-            continue;
+          if (!(await db.claim(key))) continue;
           await smtp.sendMail(reply);
-          db.db
-            .prepare("UPDATE mail_receipts SET state='sent' WHERE id=?")
-            .run(key);
+          await db.delivered(key);
           sent++;
         } else skipped++;
       }
@@ -192,7 +174,7 @@ export async function pollMailbox(env = process.env) {
     smtp.close();
     if (imap.usable) await imap.logout().catch(() => imap.close());
     else imap.close();
-    db.db.close();
+    await db.close();
   }
 }
 if (

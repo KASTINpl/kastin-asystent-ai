@@ -4,24 +4,25 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openStore } from "../service/store.mjs";
-import { app } from "../service/server.mjs";
-import { allProjects } from "../src/projects.mjs";
-import { baseProfile } from "../site/profile.js";
+import { openStore } from "../backend/store.ts";
+import { app } from "../backend/server.ts";
+import { allProjects } from "../core/projects.mjs";
+import { baseProfile } from "../core/profile.js";
 test("multiple projects, private listings, access changes and administrator scope through HTTP", async (t) => {
   const store = openStore(":memory:"),
     base = await allProjects();
   const ids = ["alex", "sam", "tara", "ops"],
-    tokens = Object.fromEntries(ids.map((id) => [id, store.addUser(id)]));
-  store.setAdmin("ops", true);
+    tokens = {};
+  for (const id of ids) tokens[id] = await store.addUser(id);
+  await store.setAdmin("ops", true);
   const s = app({ store, base, model: null });
-  await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
+  await s.listen({ port: 0, host: "127.0.0.1" });
   t.after(async () => {
-    await new Promise((ok) => s.close(ok));
-    store.db.close();
+    await s.close();
+    await store.close();
   });
   const api = (id, path, method = "GET", body) =>
-    fetch("http://127.0.0.1:" + s.address().port + path, {
+    fetch("http://127.0.0.1:" + s.server.address().port + path, {
       method,
       headers: {
         "Content-Type": "application/json",
@@ -89,8 +90,8 @@ test("multiple projects, private listings, access changes and administrator scop
   assert.equal((await api("", members)).status, 401);
   assert.equal((await api("tara", members)).status, 404);
   assert.equal((await api("alex", sam, "PUT", { role: "viewer" })).status, 200);
-  store.reserve("2026-01-01", "pots", 10);
-  store.reserve("2026-01-01", "repairs", 10);
+  await store.reserve("2026-01-01", "pots", 10);
+  await store.reserve("2026-01-01", "repairs", 10);
   assert.deepEqual(
     (await list("sam")).usage.map((r) => r.project),
     ["pots"],
@@ -141,7 +142,7 @@ test("multiple projects, private listings, access changes and administrator scop
     (await (await api("", "/projects.json")).json()).pots,
     undefined,
   );
-  store.setAdmin("ops", false);
+  await store.setAdmin("ops", false);
   assert.equal((await list("ops")).projects.length, 0);
   assert.equal((await api("ops", studio, "PUT", {})).status, 404);
 });
@@ -164,16 +165,16 @@ test("opening an existing owner database keeps settings and adds no implicit gra
     );
   old.close();
   const db = openStore(file);
-  db.addUser("sam");
-  assert.equal(db.list("alex")[0].profile.name, "Original guide");
-  assert.deepEqual(db.list("sam"), []);
-  assert.equal(db.admin("alex"), false);
-  db.share("alex", "pots", "sam", "viewer");
-  db.db.close();
+  await db.addUser("sam");
+  assert.equal((await db.list("alex"))[0].profile.name, "Original guide");
+  assert.deepEqual(await db.list("sam"), []);
+  assert.equal(await db.admin("alex"), false);
+  await db.share("alex", "pots", "sam", "viewer");
+  await db.close();
   const again = openStore(file);
   try {
-    assert.equal(again.list("sam")[0].access, "viewer");
+    assert.equal((await again.list("sam"))[0].access, "viewer");
   } finally {
-    again.db.close();
+    await again.close();
   }
 });

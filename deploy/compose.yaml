@@ -1,0 +1,39 @@
+services:
+  database:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    environment:
+      POSTGRES_DB: kastin
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Set a database admin password}
+      APP_PASSWORD: ${DB_PASSWORD:?Set an application password}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "kastin"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      KASTIN_DATABASE: postgres
+      DATABASE_URL: postgres://kastin:${DB_PASSWORD:?}@database:5432/kastin
+      DATABASE_TLS: "off"
+    ports:
+      - "127.0.0.1:${KASTIN_PORT:-8080}:8080"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  data:
