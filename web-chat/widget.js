@@ -27,6 +27,13 @@ function message(text, role, source) {
   thread.scrollTop = el.offsetTop;
   return el;
 }
+function welcome(name) {
+  return runtime.questions
+    ? "Welcome to " +
+        name +
+        ". This demo has no AI. Tap or type a question from the list below."
+    : "Welcome to " + name + ". What would you like to know?";
+}
 function paint() {
   avatar($("#portrait"), assistant);
   $("#byline").textContent =
@@ -49,9 +56,7 @@ window.addEventListener("message", (e) => {
     ) {
       $("#business").textContent = e.data.projectName;
       const greeting = thread.querySelector("[data-welcome]");
-      if (greeting)
-        greeting.textContent =
-          "Welcome to " + e.data.projectName + ". What would you like to know?";
+      if (greeting) greeting.textContent = welcome(e.data.projectName);
     }
     paint();
   } catch {}
@@ -66,7 +71,9 @@ async function answer(text, chosen) {
       chosen || (await runtime.classify(text, $("#use-model").checked));
     if (!topic) {
       message(
-        "Please choose one of the topics below. I could not match this question to a public source.",
+        runtime.questions
+          ? "This demo only answers the questions listed below. Tap one or type it as shown."
+          : "Please choose one of the topics below. I could not match this question to a public source.",
         "reply",
       );
       return;
@@ -80,7 +87,9 @@ async function answer(text, chosen) {
     );
   } catch {
     message(
-      "The source or model is unavailable. Try a suggested question again.",
+      runtime.questions
+        ? "The demo data is unavailable. Please reload the page."
+        : "The source or model is unavailable. Try a suggested question again.",
       "reply",
     );
   } finally {
@@ -95,10 +104,7 @@ async function load() {
   paint();
   $("#business").textContent = project.name;
   $("#consent").hidden = !runtime.model;
-  message(
-    "Welcome to " + project.name + ". What would you like to know?",
-    "reply",
-  ).dataset.welcome = "";
+  message(welcome(project.name), "reply").dataset.welcome = "";
   for (const source of new Set(
     project.topics.filter((t) => !t.answer).map((t) => t.source),
   )) {
@@ -106,22 +112,22 @@ async function load() {
       cache.set(source, await readPublic(source));
     } catch {}
   }
-  for (const topic of project.topics) {
-    const b = document.createElement("button");
-    b.textContent = topic.title;
-    b.onclick = () => answer(topic.title, topic);
-    $("#choices").append(b);
+  const choices = $("#choices");
+  if (runtime.questions) {
+    choices.classList.add("demo-questions");
+    choices.setAttribute("aria-label", "Available demo questions");
+    $("#question").placeholder = "Type a listed question";
   }
-  if (runtime.suggestions?.length) {
-    const example = document.createElement("button");
-    let index = 0;
-    example.className = "example";
-    example.textContent = "Try a sample question";
-    example.onclick = () => {
-      const text = runtime.suggestions[index++ % runtime.suggestions.length];
-      void answer(text);
-    };
-    $("#choices").append(example);
+  for (const item of runtime.questions ?? project.topics) {
+    const b = document.createElement("button");
+    if (typeof item === "string") {
+      b.textContent = item;
+      b.onclick = () => answer(item);
+    } else {
+      b.textContent = item.title;
+      b.onclick = () => answer(item.title, item);
+    }
+    choices.append(b);
   }
   $("#send").disabled = false;
   if (parent !== window)

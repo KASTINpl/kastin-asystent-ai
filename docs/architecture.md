@@ -4,8 +4,8 @@ The public release has two browser entry points and one application API. All pat
 
 ## Where a question goes
 
-1. [The widget](../web-chat/widget.js) asks `connectChat(id)` for a project, suggestions and a classifier. It loads the approved JSON sources and keeps a per-frame cache. Topic buttons bypass classification.
-2. [The demo adapter](../demo/chat-adapter.js) matches example questions and falls back to local term matching. [The server adapter](../web-chat/chat-adapter.js) uses the same local matcher until the visitor opts into an enabled model.
+1. [The widget](../web-chat/widget.js) asks `connectChat(id)` for a project, an optional list of questions and a classifier. It loads the approved JSON sources and keeps a per-frame cache. On the server version, topic buttons bypass classification.
+2. [The demo adapter](../demo/chat-adapter.js) checks typed and clicked questions against the same fixed list for each catalog. It ignores case and rejects unlisted questions. [The server adapter](../web-chat/chat-adapter.js) uses local term matching until the visitor opts into an enabled model.
 3. The classifier returns a topic from the approved list. [The formatter](../core/answers.js) selects fields or the approved paragraph. The widget applies the profile and renders text with a source link. The server model receives only a question and topic titles. Images stay in the frame.
 4. [The mailbox](../backend/mail.mjs) uses local topic matching, the same source reader and project templates. The mail worker claims a receipt before delivery. A pending receipt requires operator review.
 

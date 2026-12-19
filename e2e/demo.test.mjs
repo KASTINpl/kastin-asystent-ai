@@ -54,7 +54,9 @@ test("questions stay in the widget and reload clears the conversation", async ()
   try {
     await page.goto(base);
     const frame = page.frameLocator("#preview");
-    await frame.getByRole("button", { name: "Opening hours" }).waitFor();
+    await frame
+      .getByRole("button", { name: "What time can I drop by?" })
+      .waitFor();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -62,17 +64,22 @@ test("questions stay in the widget and reload clears the conversation", async ()
     );
     const requests = [];
     page.on("request", (req) => requests.push(req.url()));
-    await frame.getByRole("button", { name: "Opening hours" }).click();
+    await frame
+      .getByRole("button", { name: "What time can I drop by?" })
+      .click();
     await frame.getByText("Wednesday to Sunday, 10:00 to 18:00.").waitFor();
     const source = frame.getByRole("link", { name: /Source/ });
     assert.equal(await source.getAttribute("href"), "/api/studio.json");
-    await frame
-      .getByLabel("Ask a question")
-      .fill("Unique synthetic unknown topic");
+    await frame.getByLabel("Ask a question").fill("Do you offer parking?");
     await frame.getByLabel("Ask a question").press("Enter");
-    await frame.getByText(/Please choose one/).waitFor();
-    await frame.getByRole("button", { name: "Try a sample question" }).click();
-    await frame.getByText("How much is a wheel lesson?").waitFor();
+    await frame.getByText(/This demo only answers/).waitFor();
+    await frame
+      .getByRole("button", { name: "How much is a wheel lesson?" })
+      .click();
+    await frame
+      .getByRole("log")
+      .getByText("How much is a wheel lesson?")
+      .waitFor();
     await frame.getByText(/Wheel basics · Saturday 10:00/).waitFor();
     await frame.getByLabel("Ask a question").fill("Can I get my money back?");
     await frame.getByLabel("Ask a question").press("Enter");
@@ -83,11 +90,56 @@ test("questions stay in the widget and reload clears the conversation", async ()
       origins: [],
     });
     await page.reload();
-    await frame.getByRole("button", { name: "Opening hours" }).waitFor();
-    assert.equal(
-      await frame.getByText("Unique synthetic unknown topic").count(),
-      0,
-    );
+    await frame
+      .getByRole("button", { name: "What time can I drop by?" })
+      .waitFor();
+    assert.equal(await frame.getByText("Do you offer parking?").count(), 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test("each demo accepts only its listed questions, by click or keyboard", async () => {
+  const page = await browser.newPage();
+  try {
+    for (const [site, count] of [
+      ["studio", 5],
+      ["garden", 3],
+      ["workshop", 3],
+    ]) {
+      await page.goto(base + "/widget.html?site=" + site);
+      const choices = page
+        .getByRole("group", { name: "Available demo questions" })
+        .getByRole("button");
+      await choices.first().waitFor();
+      assert.equal(await choices.count(), count);
+      const input = page.getByLabel("Ask a question");
+      const reply = page.getByRole("log").locator(".reply").last();
+      for (const button of await choices.all()) {
+        const question = await button.innerText();
+        await button.click();
+        await reply.getByRole("link").waitFor();
+        const expected = await reply.textContent();
+        await input.fill(" " + question.toLowerCase() + " ");
+        await input.press("Enter");
+        assert.equal(await reply.textContent(), expected);
+      }
+      for (const unknown of [
+        "Do you offer parking?",
+        "Is there parking?",
+        "hours",
+        "What is the price and can I cancel?",
+        site === "studio" ? "Can you fix my bike?" : "Can I get my money back?",
+      ]) {
+        await input.fill(unknown);
+        await input.press("Enter");
+        assert.match(
+          await reply.textContent(),
+          /This demo only answers the questions listed below/,
+        );
+        assert.equal(await reply.getByRole("link").count(), 0);
+      }
+    }
   } finally {
     await page.close();
   }
@@ -100,7 +152,9 @@ test("the mobile preview shows the full class list and its source", async () => 
       await page.setViewportSize({ width, height: 844 });
       await page.goto(base);
       const frame = page.frameLocator("#preview");
-      await frame.getByRole("button", { name: "Saturday classes" }).click();
+      await frame
+        .getByRole("button", { name: "How much is a wheel lesson?" })
+        .click();
       const reply = frame.getByText(/Wheel basics · Saturday/);
       await reply.getByRole("link", { name: /Source/ }).waitFor();
       assert.ok(
@@ -151,7 +205,9 @@ test("the script embed opens studio data and closes with Escape", async () => {
     await page.goto(base + "/studio.html");
     await page.getByRole("button", { name: "Open chat" }).click();
     const frame = page.frameLocator("dialog iframe");
-    await frame.getByRole("button", { name: "Services" }).click();
+    await frame
+      .getByRole("button", { name: "What services do you offer?" })
+      .click();
     await frame.getByText(/Hand-building classes/).waitFor();
     assert.ok(
       await frame
@@ -170,9 +226,11 @@ test("studio gives prices and policy sources and keeps a marked screenshot local
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
     await p.goto(base + "/widget.html?site=studio");
-    await p.getByRole("button", { name: "Saturday classes" }).click();
+    await p
+      .getByRole("button", { name: "How much is a wheel lesson?" })
+      .click();
     await p.getByText(/Wheel basics · Saturday 10:00 · EUR 45/).waitFor();
-    await p.getByRole("button", { name: "Cancellation policy" }).click();
+    await p.getByRole("button", { name: "Can I get my money back?" }).click();
     assert.equal(
       await p
         .getByRole("link", { name: /#cancellations/ })
@@ -219,6 +277,10 @@ test("operator explores costs, cases, isolated project settings and public reads
     await p
       .frameLocator("iframe")
       .getByText(/Mira · Friendly/)
+      .waitFor();
+    await p
+      .frameLocator("iframe")
+      .getByText(/This demo has no AI/)
       .waitFor();
     await p.getByLabel("Active project").selectOption("garden");
     assert.equal(

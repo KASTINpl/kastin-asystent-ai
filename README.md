@@ -62,7 +62,7 @@ npm run build -- --demo-only
 python3 -m http.server 8081 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the demo](http://127.0.0.1:8081/). Choose **Try a sample question** or type “Can I get my money back?” and follow the cancellation policy link. Use the paperclip beside the question field to draw or mark up a screenshot.
+Open [the demo](http://127.0.0.1:8081/). The demo previews the operator panel and chat interface without an AI model. Click a listed question or type it as shown, for example “Can I get my money back?”. Each question has a preset answer with a source link. Other questions get a reminder to use the list. To use AI, [connect your own model on your server](docs/self-host.md). Use the paperclip beside the question field to draw or mark up a screenshot.
 
 Sign in at [the demo panel](http://127.0.0.1:8081/panel.html) with **demo / demo**. Switch accounts, edit a project and try its widget. Costs, conversations and cases are synthetic. Reloading or signing out clears edits.
 
