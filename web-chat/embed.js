@@ -10,17 +10,18 @@
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-label", "Website chat");
   dialog.style.cssText =
-    "padding:.5rem;border:1px solid #799588;border-radius:1rem;width:min(26rem,90vw);background:white";
+    "padding:0;border:0;border-radius:1rem;width:min(26rem,95vw);max-width:95vw;max-height:96dvh;background:#193e35";
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "Close chat";
-  close.style.cssText = "font:inherit;padding:.5rem;cursor:pointer";
+  close.style.cssText =
+    "display:block;margin-left:auto;font:600 .9rem system-ui;padding:.65rem 1rem;cursor:pointer;background:transparent;color:white;border:0;text-decoration:underline;text-underline-offset:.2em;outline-offset:-4px";
   const frame = document.createElement("iframe");
   frame.allow = "display-capture";
   frame.title = "Website chat";
   frame.referrerPolicy = "no-referrer";
   frame.style.cssText =
-    "display:block;width:100%;height:min(32rem,72dvh);border:0";
+    "display:block;width:100%;height:min(34rem,calc(96dvh - 2.75rem));border:0;border-radius:0";
   dialog.append(close, frame);
   const mount = () => document.body.append(button, dialog);
   if (document.body) mount();

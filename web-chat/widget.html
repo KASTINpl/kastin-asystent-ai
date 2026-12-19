@@ -27,14 +27,11 @@
         aria-label="Conversation"
         aria-live="polite"
       ></div>
-      <div id="choices" aria-label="Suggested questions"></div>
-      <div class="tools">
-        <button id="draw">Screenshot or drawing</button
-        ><label id="consent" hidden
-          ><input type="checkbox" id="use-model" /> Send my question to the
-          installation model</label
-        >
-      </div>
+      <div id="choices" role="group" aria-label="Suggested questions"></div>
+      <label id="consent" hidden>
+        <input type="checkbox" id="use-model" /> Send my question to the
+        installation model
+      </label>
       <dialog id="sketch" aria-labelledby="sketch-title">
         <h2 id="sketch-title">Annotate an image</h2>
         <p>
@@ -55,18 +52,34 @@
         <small id="sketch-status" role="status"></small>
       </dialog>
       <form id="ask">
-        <label class="sr" for="question">Ask a question</label
-        ><input
+        <button
+          type="button"
+          id="draw"
+          aria-label="Screenshot or drawing"
+          title="Screenshot or drawing"
+          aria-haspopup="dialog"
+        >
+          <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="m20 11-9 9a5.66 5.66 0 0 1-8-8l9-9a4 4 0 0 1 5.66 5.66l-9 9a2 2 0 0 1-2.83-2.83l8-8"
+            />
+          </svg>
+        </button>
+        <label class="sr" for="question">Ask a question</label>
+        <input
           id="question"
           autocomplete="off"
           maxlength="400"
           placeholder="Ask a question…"
           required
-        /><button aria-label="Send question" disabled>↑</button>
+        />
+        <button type="submit" id="send" aria-label="Send question" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20V4m-7 7 7-7 7 7" />
+          </svg>
+        </button>
       </form>
-      <small class="fine"
-        >No saved transcript. Reload to clear this window.</small
-      >
+      <small class="fine">No saved transcript. Reload to clear.</small>
     </main>
     <script type="module" src="/widget.js"></script>
   </body>

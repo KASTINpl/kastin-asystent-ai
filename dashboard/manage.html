@@ -13,9 +13,9 @@
       ><span>Self-hosted</span>
     </header>
     <main class="wrap panel">
-      <h1>Project <em>workspace.</em></h1>
       <div id="gate" class="card">
-        <h2>Sign in</h2>
+        <p class="eyebrow">Project workspace</p>
+        <h1>Sign in</h1>
         <p>Use the private token from your installation administrator.</p>
         <form id="login">
           <label
@@ -31,7 +31,10 @@
       </div>
       <section id="desk" class="workspace" hidden>
         <div class="deskbar">
-          <strong id="account"></strong>
+          <div>
+            <h1>Project <em>workspace.</em></h1>
+            <strong id="account"></strong>
+          </div>
           <button id="refresh">Refresh access</button>
           <button id="leave">Sign out</button>
         </div>
@@ -39,10 +42,13 @@
         <div class="workspace-grid">
           <aside>
             <nav class="tabs" aria-label="Workspace sections" id="tabs"></nav>
-            <p class="fine">
-              Open Users and projects to create a project. Settings include the
-              widget embed code.
-            </p>
+            <details>
+              <summary>Set up a widget</summary>
+              <p>
+                Open Users and projects to create a project. Copy the embed code
+                from Project settings.
+              </p>
+            </details>
           </aside>
           <div>
             <label class="picker"

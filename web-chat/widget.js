@@ -24,7 +24,7 @@ function message(text, role, source) {
   }
   if (thread.children.length >= 60) thread.firstElementChild.remove();
   thread.append(el);
-  thread.scrollTop = thread.scrollHeight;
+  thread.scrollTop = el.offsetTop;
   return el;
 }
 function paint() {
@@ -60,7 +60,7 @@ async function answer(text, chosen) {
   if (busy) return;
   message(text, "visitor");
   busy = true;
-  $("#ask button").disabled = true;
+  $("#send").disabled = true;
   try {
     const topic =
       chosen || (await runtime.classify(text, $("#use-model").checked));
@@ -85,7 +85,7 @@ async function answer(text, chosen) {
     );
   } finally {
     busy = false;
-    $("#ask button").disabled = false;
+    $("#send").disabled = false;
   }
 }
 async function load() {
@@ -115,6 +115,7 @@ async function load() {
   if (runtime.suggestions?.length) {
     const example = document.createElement("button");
     let index = 0;
+    example.className = "example";
     example.textContent = "Try a sample question";
     example.onclick = () => {
       const text = runtime.suggestions[index++ % runtime.suggestions.length];
@@ -122,7 +123,7 @@ async function load() {
     };
     $("#choices").append(example);
   }
-  $("#ask button").disabled = false;
+  $("#send").disabled = false;
   if (parent !== window)
     parent.postMessage({ type: "widget-ready" }, location.origin);
 }

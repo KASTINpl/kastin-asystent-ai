@@ -93,6 +93,30 @@ test("questions stay in the widget and reload clears the conversation", async ()
   }
 });
 
+test("the mobile preview shows the full class list and its source", async () => {
+  const page = await browser.newPage();
+  try {
+    for (const width of [320, 390, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(base);
+      const frame = page.frameLocator("#preview");
+      await frame.getByRole("button", { name: "Saturday classes" }).click();
+      const reply = frame.getByText(/Wheel basics · Saturday/);
+      await reply.getByRole("link", { name: /Source/ }).waitFor();
+      assert.ok(
+        await reply.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const log = el.closest('[role="log"]').getBoundingClientRect();
+          return box.top >= log.top && box.bottom <= log.bottom;
+        }),
+        `Clipped reply at ${width}px`,
+      );
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 test("public demo login, example threads and sign-out", async () => {
   const page = await browser.newPage();
   try {
@@ -108,7 +132,11 @@ test("public demo login, example threads and sign-out", async () => {
     await page.getByLabel("Password").fill("demo");
     await page.getByRole("button", { name: "Enter demo panel" }).click();
     await page.getByRole("button", { name: "Conversations" }).click();
+    const booking = page.getByRole("button", { name: "Saturday booking" });
+    await booking.click();
+    assert.equal(await booking.getAttribute("aria-pressed"), "true");
     await page.getByRole("button", { name: /Pottery workshops/ }).click();
+    assert.equal(await booking.getAttribute("aria-pressed"), "false");
     await page.getByText("Which classes do you offer?").waitFor();
     await page.getByRole("button", { name: "Leave demo" }).click();
     assert.ok(await page.getByLabel("Password").isVisible());
@@ -118,13 +146,18 @@ test("public demo login, example threads and sign-out", async () => {
 });
 
 test("the script embed opens studio data and closes with Escape", async () => {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
   try {
     await page.goto(base + "/studio.html");
     await page.getByRole("button", { name: "Open chat" }).click();
     const frame = page.frameLocator("dialog iframe");
     await frame.getByRole("button", { name: "Services" }).click();
     await frame.getByText(/Hand-building classes/).waitFor();
+    assert.ok(
+      await frame
+        .getByLabel("Ask a question")
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    );
     await page.getByRole("button", { name: "Close chat" }).focus();
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("dialog").isVisible(), false);

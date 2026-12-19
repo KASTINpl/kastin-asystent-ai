@@ -11,18 +11,17 @@
     <header>
       <a class="brand" href="/">Kastin<span>✳</span></a>
       <nav aria-label="Main">
-        <a href="/panel.html">Demo panel</a
+        <a href="/#try">Chat demo</a
         ><a href="https://github.com/KASTINpl/kastin-asystent-ai">GitHub ↗</a>
       </nav>
     </header>
     <main class="wrap panel">
-      <p class="eyebrow">Interactive demo · fictional workspace</p>
-      <h1>Operator <em>workspace.</em></h1>
       <div id="gate" class="card">
-        <h2>Demo sign-in</h2>
+        <p class="eyebrow">Operator workspace</p>
+        <h1>Demo sign-in</h1>
         <p>
-          Use <b>demo</b> for both fields. This public walkthrough contains
-          fictional conversations.
+          Use <b>demo</b> for both fields. All data is fictional. Reloading or
+          leaving the demo clears your changes.
         </p>
         <form id="login">
           <label>Login<input id="login-id" required autocomplete="off" /></label
@@ -38,11 +37,7 @@
       </div>
       <section id="desk" class="workspace" hidden>
         <div class="deskbar">
-          <div>
-            <small>DEMO WORKSPACE</small><br /><strong
-              >Project workspace</strong
-            >
-          </div>
+          <h1>Demo <em>workspace.</em></h1>
           <label
             >Demo account
             <select id="actor">
@@ -57,9 +52,13 @@
         <div class="workspace-grid">
           <aside>
             <nav class="tabs" aria-label="Workspace sections" id="tabs"></nav>
-            <p class="fine">
-              Choose Alex and open Project access to try sharing the studio with Tara. Changes expire when you leave.
-            </p>
+            <details>
+              <summary>Try project sharing</summary>
+              <p>
+                Choose Alex and open Project access to share the studio with
+                Tara.
+              </p>
+            </details>
           </aside>
           <div>
             <label class="picker"

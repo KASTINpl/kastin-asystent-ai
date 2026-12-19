@@ -62,7 +62,9 @@ npm run build -- --demo-only
 python3 -m http.server 8081 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the demo](http://127.0.0.1:8081/). Choose **Try a sample question** or type “Can I get my money back?” and follow the cancellation policy link. Sign in at [the demo panel](http://127.0.0.1:8081/panel.html) with **demo / demo**. Switch accounts, edit a project and try its widget. Costs, conversations and cases are synthetic. Reloading or signing out clears edits.
+Open [the demo](http://127.0.0.1:8081/). Choose **Try a sample question** or type “Can I get my money back?” and follow the cancellation policy link. Use the paperclip beside the question field to draw or mark up a screenshot.
+
+Sign in at [the demo panel](http://127.0.0.1:8081/panel.html) with **demo / demo**. Switch accounts, edit a project and try its widget. Costs, conversations and cases are synthetic. Reloading or signing out clears edits.
 
 The demo never sends questions, sign-in input, drawings or screenshots to a server. It uses no cookies or browser storage. The host still receives normal page and source requests. Treat every file in `dist/` as public.
 

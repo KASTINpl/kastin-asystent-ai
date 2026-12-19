@@ -147,6 +147,8 @@ function activate(which) {
     list.className = "pills";
     const show = (i) => {
       const [title, q, a] = rec.threads[i];
+      for (const [index, item] of Array.from(list.children).entries())
+        item.setAttribute("aria-pressed", String(index === i));
       detail.replaceChildren(
         el("small", "FICTIONAL THREAD"),
         el("h3", title),
@@ -455,7 +457,7 @@ $("#login").onsubmit = async (e) => {
     );
     $("#gate").hidden = true;
     $("#desk").hidden = false;
-    $("#tabs button:not([hidden])").focus();
+    $('#tabs button[aria-pressed="true"]').focus();
   } catch (e) {
     session = null;
     $("#error").textContent = demo
