@@ -382,3 +382,195 @@ test("owner grants, downgrades and revokes a demo collaborator", async () => {
     await p.close();
   }
 });
+
+async function viewport(page, height, top = 0) {
+  await page.evaluate(
+    ({ height, top }) => {
+      Object.defineProperties(visualViewport, {
+        height: { value: height, configurable: true },
+        offsetTop: { value: top, configurable: true },
+      });
+      visualViewport.dispatchEvent(new Event("resize"));
+      visualViewport.dispatchEvent(new Event("scroll"));
+    },
+    { height, top },
+  );
+}
+async function painted(locator) {
+  await locator.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+test("a second question stays above the keyboard in both orientations", async () => {
+  for (const [width, height, space, top] of [
+    [320, 568, 240, 60],
+    [390, 844, 340, 0],
+    [750, 390, 98, 170],
+    [834, 1078, 720, 0],
+    [1210, 702, 274, 40],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: true,
+    });
+    try {
+      await page.goto(base + "/studio.html");
+      await page.getByRole("button", { name: "Open chat" }).tap();
+      const frame = page.frameLocator("dialog iframe");
+      const field = frame.locator("#question"),
+        send = frame.locator("#send");
+      await frame
+        .getByRole("button", { name: "Can I get my money back?" })
+        .tap();
+      await frame.getByText(/48 hours/).waitFor();
+      await field.fill("What time can I drop by?");
+      await viewport(page, space, top);
+      await painted(field);
+      for (const control of [field, send, frame.locator("#thread")]) {
+        const b = await control.boundingBox();
+        assert.ok(
+          b.height >= 40 &&
+            b.y >= top &&
+            b.y + b.height <= top + space + 1 &&
+            b.x >= 0 &&
+            b.x + b.width <= width,
+          JSON.stringify({ width, b }),
+        );
+      }
+      await send.tap();
+      await frame.getByText(/Wednesday to Sunday/).waitFor();
+      await viewport(page, height);
+      await painted(field);
+      assert.equal(await field.inputValue(), "");
+      assert.ok(
+        await frame
+          .locator("#thread")
+          .evaluate((t) => t.scrollHeight - t.scrollTop - t.clientHeight <= 2),
+      );
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test("expanding and restoring preserves both the last reply and earlier reading position", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 960 },
+  });
+  try {
+    await page.goto(base + "/studio.html");
+    await page.getByRole("button", { name: "Open chat" }).click();
+    const frame = page.frameLocator("dialog iframe");
+    const log = frame.getByRole("log");
+    const mode = async (name) => {
+      await page.getByRole("button", { name }).click();
+      await painted(log);
+    };
+    const ask = () =>
+      frame.getByRole("button", { name: "Can I get my money back?" }).click();
+    const remaining = () =>
+      log.evaluate((t) => t.scrollHeight - t.scrollTop - t.clientHeight);
+    await ask();
+    await ask();
+    await painted(log);
+    assert.ok(await log.evaluate((t) => t.scrollTop > 0));
+    await mode("Full screen");
+    assert.ok(await log.evaluate((t) => t.scrollHeight === t.clientHeight));
+    await mode("Restore chat");
+    assert.ok((await remaining()) <= 2);
+    await log.evaluate((t) => {
+      t.scrollTop = 39;
+    });
+    await painted(log);
+    await mode("Full screen");
+    await mode("Restore chat");
+    assert.ok(Math.abs((await log.evaluate((t) => t.scrollTop)) - 39) <= 1);
+    for (let i = 0; i < 8; i++) await ask();
+    await mode("Full screen");
+    await log.evaluate((t) => {
+      t.scrollTop = t.children[5].offsetTop + 5;
+    });
+    await painted(log);
+    await mode("Restore chat");
+    assert.ok(
+      await log.evaluate(
+        (t) => Math.abs(t.children[5].offsetTop - t.scrollTop) < 12,
+      ),
+    );
+    await frame.locator("#question").fill("A newer draft");
+    await page.getByRole("button", { name: "Close chat" }).click();
+    await page.getByRole("button", { name: "Open chat" }).click();
+    await painted(log);
+    assert.equal(
+      await frame.locator("#question").inputValue(),
+      "A newer draft",
+    );
+    assert.ok(
+      await log.evaluate(
+        (t) => Math.abs(t.children[5].offsetTop - t.scrollTop) < 12,
+      ),
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test("a failed demo load and source request can be retried without a duplicate or lost draft", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route("**/projects.json", (route) => route.abort(), {
+      times: 1,
+    });
+    await page.route("**/api/studio.json", (route) => route.abort(), {
+      times: 2,
+    });
+    await page.goto(base + "/widget.html?site=studio");
+    const field = page.locator("#question"),
+      retry = page.getByRole("button", { name: "Try again" });
+    const question = "What time can I drop by?";
+    await field.fill(question);
+    await retry.click();
+    await page.getByRole("button", { name: question }).waitFor();
+    assert.equal(await field.inputValue(), question);
+    await field.press("Enter");
+    await retry.waitFor();
+    assert.equal(await field.inputValue(), question);
+    await field.fill("Keep this draft");
+    await retry.click();
+    await page.getByText(/Wednesday to Sunday/).waitFor();
+    assert.equal(await page.locator(".visitor").count(), 1);
+    assert.equal(await field.inputValue(), "Keep this draft");
+    assert.deepEqual(await page.context().storageState(), {
+      cookies: [],
+      origins: [],
+    });
+  } finally {
+    await page.close();
+  }
+});
+
+test("a reply taller than the conversation starts at its first line", async () => {
+  const page = await browser.newPage({ viewport: { width: 560, height: 98 } });
+  try {
+    await page.goto(base + "/widget.html?site=studio");
+    await page
+      .getByRole("button", { name: "Can I get my money back?" })
+      .click();
+    const reply = page.getByText(/48 hours/);
+    await painted(reply);
+    assert.ok(
+      await reply.evaluate((node) => {
+        const t = node.parentElement;
+        return (
+          node.offsetHeight > t.clientHeight &&
+          Math.abs(node.offsetTop - t.scrollTop) <= 1
+        );
+      }),
+    );
+  } finally {
+    await page.close();
+  }
+});

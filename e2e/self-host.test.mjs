@@ -105,3 +105,65 @@ test("independent account sessions share, edit and revoke a website project", as
   await admin.getByLabel("Account access token").waitFor();
   assert.equal(await admin.getByText(/my-studio/).count(), 0);
 });
+
+test("retry uses current model consent and keeps a draft typed during a request", async (t) => {
+  const store = openStore(":memory:"),
+    base = await allProjects();
+  let calls = 0;
+  let release;
+  const wait = new Promise((resolve) => {
+    release = resolve;
+  });
+  const server = app({
+    store,
+    base,
+    model: async () => {
+      calls++;
+      await wait;
+      throw Error("Synthetic outage");
+    },
+  });
+  await server.listen({ port: 0, host: "127.0.0.1" });
+  t.after(async () => {
+    release();
+    await server.close();
+    await store.close();
+  });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_EXECUTABLE || undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(
+    "http://127.0.0.1:" +
+      server.server.address().port +
+      "/widget.html?site=studio",
+  );
+  const field = page.locator("#question"),
+    consent = page.locator("#use-model");
+  await consent.check();
+  await page.setViewportSize({ width: 750, height: 98 });
+  await page.waitForFunction(() => document.body.clientHeight === 98);
+  const check = await consent.boundingBox();
+  const options = await page.locator(".chat-options").boundingBox();
+  assert.ok(options.y >= 0 && options.y + options.height <= 98);
+  assert.ok(
+    check.y >= options.y &&
+      check.y + check.height <= options.y + options.height,
+  );
+  await field.fill("What services do you offer?");
+  const request = page.waitForRequest("**/service/classify");
+  await page.locator("#send").click();
+  await request;
+  await field.fill("A new draft");
+  release();
+  const retry = page.getByRole("button", { name: "Try again" });
+  await retry.waitFor();
+  assert.equal(await field.inputValue(), "A new draft");
+  await consent.uncheck();
+  await retry.click();
+  await page.getByText(/Hand-building classes/).waitFor();
+  assert.equal(calls, 1);
+  assert.equal(await field.inputValue(), "A new draft");
+  assert.equal(await page.locator(".visitor").count(), 1);
+});

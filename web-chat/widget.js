@@ -10,6 +10,73 @@ let assistant = baseProfile(),
   runtime,
   cache = new Map(),
   busy = false;
+
+// Keep the first visible message even if all messages briefly fit on screen.
+// A null anchor follows the end. Browser clamping during resize is not a user scroll.
+let anchor = null;
+let layout;
+function followEnd() {
+  anchor = null;
+  thread.scrollTop = thread.scrollHeight;
+}
+thread.addEventListener("scroll", () => {
+  if (
+    !layout ||
+    layout.width !== thread.clientWidth ||
+    layout.height !== thread.clientHeight ||
+    layout.top === thread.scrollTop
+  )
+    return;
+  layout.top = thread.scrollTop;
+  if (thread.scrollHeight - layout.top - layout.height <= 2) {
+    anchor = null;
+    return;
+  }
+  const top = thread.getBoundingClientRect().top;
+  for (const node of thread.children) {
+    const rect = node.getBoundingClientRect();
+    if (rect.height && rect.bottom > top) {
+      anchor = {
+        node,
+        fraction: Math.max(0, top - rect.top) / rect.height,
+        gap: Math.max(0, rect.top - top),
+      };
+      break;
+    }
+  }
+});
+new ResizeObserver(() => {
+  const { clientWidth: width, clientHeight: height } = thread;
+  if (!height) return;
+  if (anchor?.node.isConnected) {
+    const rect = anchor.node.getBoundingClientRect();
+    thread.scrollTop +=
+      rect.top -
+      thread.getBoundingClientRect().top +
+      rect.height * anchor.fraction -
+      anchor.gap;
+  } else followEnd();
+  layout = { width, height, top: thread.scrollTop };
+}).observe(thread);
+
+// In an embed the host already sizes the iframe to the space above the keyboard.
+if (window === parent && window.visualViewport) {
+  const viewport = window.visualViewport;
+  const chat = document.body;
+  function fit() {
+    if (viewport.scale !== 1 || viewport.height <= 0) {
+      chat.style.height = "";
+      chat.style.top = "";
+      return;
+    }
+    chat.style.height = viewport.height + "px";
+    chat.style.top = Math.max(0, viewport.offsetTop) + "px";
+  }
+  viewport.addEventListener("resize", fit);
+  viewport.addEventListener("scroll", fit);
+  fit();
+}
+
 function message(text, role, source) {
   const el = document.createElement("div");
   el.className = "msg " + role;
@@ -24,7 +91,15 @@ function message(text, role, source) {
   }
   if (thread.children.length >= 60) thread.firstElementChild.remove();
   thread.append(el);
-  thread.scrollTop = el.offsetTop;
+  // Start a long reply at its first line, even above a landscape keyboard.
+  if (
+    role === "reply" &&
+    thread.clientHeight &&
+    el.offsetHeight > thread.clientHeight
+  ) {
+    anchor = { node: el, fraction: 0, gap: 0 };
+    thread.scrollTop = el.offsetTop;
+  } else followEnd();
   return el;
 }
 function welcome(name) {
@@ -61,14 +136,45 @@ window.addEventListener("message", (e) => {
     paint();
   } catch {}
 });
-async function answer(text, chosen) {
+const input = $("#question");
+let revision = 0;
+input.addEventListener("input", () => revision++);
+function setBusy(value) {
+  busy = value;
+  $("#send").disabled = value || !project;
+  for (const button of document.querySelectorAll("#choices button, .retry"))
+    button.disabled = value;
+}
+function retry(box, action) {
+  const button = document.createElement("button");
+  button.className = "retry";
+  button.textContent = "Try again";
+  button.onclick = action;
+  box.append(button);
+  followEnd();
+}
+let pending;
+async function answer(text, chosen, typed = false) {
   if (busy) return;
-  message(text, "visitor");
-  busy = true;
-  $("#send").disabled = true;
+  const same = pending && pending.text === text && pending.chosen === chosen;
+  const restoring =
+    same &&
+    pending.restored &&
+    pending.revision === revision &&
+    input.value === pending.draft;
+  const draft = typed || restoring ? input.value : "";
+  const submittedAt = revision;
+  if (typed || restoring) input.value = "";
+  if (same) pending.box.remove();
+  else {
+    pending?.box.querySelector(".retry")?.remove();
+    message(text, "visitor");
+  }
+  pending = null;
+  setBusy(true);
+  let topic;
   try {
-    const topic =
-      chosen || (await runtime.classify(text, $("#use-model").checked));
+    topic = chosen || (await runtime.classify(text, $("#use-model").checked));
     if (!topic) {
       message(
         runtime.questions
@@ -78,23 +184,34 @@ async function answer(text, chosen) {
       );
       return;
     }
-    if (!topic.answer && !cache.has(topic.source))
-      cache.set(topic.source, await readPublic(topic.source));
-    message(
-      styleAnswer(assistant, formatAnswer(topic, cache.get(topic.source))),
-      "reply",
-      topic.source,
-    );
+    const data = topic.answer
+      ? undefined
+      : (cache.get(topic.source) ?? (await readPublic(topic.source)));
+    const reply = formatAnswer(topic, data);
+    if (!topic.answer) cache.set(topic.source, data);
+    message(styleAnswer(assistant, reply), "reply", topic.source);
   } catch {
-    message(
+    // Restore only the draft we submitted. Do not overwrite edits made while waiting.
+    if (topic) cache.delete(topic.source);
+    const restore = Boolean(draft) && revision === submittedAt && !input.value;
+    if (restore) input.value = draft;
+    const box = message(
       runtime.questions
-        ? "The demo data is unavailable. Please reload the page."
-        : "The source or model is unavailable. Try a suggested question again.",
+        ? "The demo data is unavailable."
+        : "The source or model is unavailable.",
       "reply",
     );
+    pending = {
+      text,
+      chosen,
+      box,
+      draft,
+      restored: restore,
+      revision: submittedAt,
+    };
+    retry(box, () => answer(text, chosen));
   } finally {
-    busy = false;
-    $("#send").disabled = false;
+    setBusy(false);
   }
 }
 async function load() {
@@ -105,13 +222,14 @@ async function load() {
   $("#business").textContent = project.name;
   $("#consent").hidden = !runtime.model;
   message(welcome(project.name), "reply").dataset.welcome = "";
-  for (const source of new Set(
+  const sources = new Set(
     project.topics.filter((t) => !t.answer).map((t) => t.source),
-  )) {
-    try {
+  );
+  await Promise.allSettled(
+    [...sources].map(async (source) => {
       cache.set(source, await readPublic(source));
-    } catch {}
-  }
+    }),
+  );
   const choices = $("#choices");
   if (runtime.questions) {
     choices.classList.add("demo-questions");
@@ -129,27 +247,36 @@ async function load() {
     }
     choices.append(b);
   }
-  $("#send").disabled = false;
   if (parent !== window)
     parent.postMessage({ type: "widget-ready" }, location.origin);
 }
 $("#ask").onsubmit = (e) => {
   e.preventDefault();
-  const input = $("#question"),
-    text = input.value.trim();
+  const text = input.value.trim();
   if (project && text && !busy) {
-    input.value = "";
-    void answer(text);
+    void answer(text, undefined, true);
   }
 };
 setupDrawing((canvas) => {
   const box = message("Annotated image · local attachment", "visitor");
   box.append(canvas);
-  thread.scrollTop = thread.scrollHeight;
+  followEnd();
 });
-load().catch(() =>
-  message(
-    "This project is unavailable. Check the project name and reload.",
-    "reply",
-  ),
-);
+async function start() {
+  setBusy(true);
+  try {
+    await load();
+  } catch {
+    const box = message(
+      "This project is unavailable. Check the project name or connection.",
+      "reply",
+    );
+    retry(box, () => {
+      box.remove();
+      void start();
+    });
+  } finally {
+    setBusy(false);
+  }
+}
+void start();

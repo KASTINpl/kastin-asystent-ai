@@ -27,11 +27,13 @@
         aria-label="Conversation"
         aria-live="polite"
       ></div>
-      <div id="choices" role="group" aria-label="Suggested questions"></div>
-      <label id="consent" hidden>
-        <input type="checkbox" id="use-model" /> Send my question to the
-        installation model
-      </label>
+      <div class="chat-options">
+        <label id="consent" hidden>
+          <input type="checkbox" id="use-model" /> Send my question to the
+          installation model
+        </label>
+        <div id="choices" role="group" aria-label="Suggested questions"></div>
+      </div>
       <dialog id="sketch" aria-labelledby="sketch-title">
         <h2 id="sketch-title">Annotate an image</h2>
         <p>

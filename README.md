@@ -83,7 +83,15 @@ npm run test:access-ui
 
 The browser tests use the last build. Run `npm run build` first. The [CI jobs](.github/workflows/check.yml) also run PostgreSQL and an IMAP/SMTP round trip with disposable services. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
+## Reading and retrying in chat
+
+Open the [studio example](https://kastin-asystent-ai.vercel.app/studio.html) and choose **Open chat**. On a tablet or desktop, choose **Full screen**, scroll to a reply and choose **Restore chat**. The chat keeps your place. On phones the chat fills the screen. The question field and send button adjust to the space above the keyboard.
+
+If the connection fails, choose **Try again**. You can keep typing while you wait. A retry leaves your newer draft in place and shows the original question once. Closing and reopening the chat keeps the conversation in the current page. Reloading clears it.
+
 ## Project history
+
+[Version 1.6.0](docs/releases/v1.6.0.md) adds full screen, keyboard support on small screens and retries for failed questions.
 
 Version 1.5.0 adds Fastify, the TypeScript plugin API, PostgreSQL and Docker Compose. The dashboard and widget use separate adapters for the static demo and live service. The table covers earlier releases.
 
