@@ -63,6 +63,8 @@ new ResizeObserver(() => {
 if (window === parent && window.visualViewport) {
   const viewport = window.visualViewport;
   const chat = document.body;
+  // A fixed body inside an iframe can prevent the host from scrolling to a focused question.
+  chat.classList.add("standalone");
   function fit() {
     if (viewport.scale !== 1 || viewport.height <= 0) {
       chat.style.height = "";

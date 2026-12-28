@@ -148,8 +148,13 @@ test("each demo accepts only its listed questions, by click or keyboard", async 
 test("the mobile preview shows the full class list and its source", async () => {
   const page = await browser.newPage();
   try {
-    for (const width of [320, 390, 768]) {
-      await page.setViewportSize({ width, height: 844 });
+    for (const [width, height] of [
+      [320, 568],
+      [320, 844],
+      [390, 844],
+      [768, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
       await page.goto(base);
       const frame = page.frameLocator("#preview");
       await frame
@@ -163,7 +168,7 @@ test("the mobile preview shows the full class list and its source", async () => 
           const log = el.closest('[role="log"]').getBoundingClientRect();
           return box.top >= log.top && box.bottom <= log.bottom;
         }),
-        `Clipped reply at ${width}px`,
+        `Clipped reply at ${width} × ${height}`,
       );
     }
   } finally {

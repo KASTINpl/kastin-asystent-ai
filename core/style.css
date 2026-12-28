@@ -308,11 +308,13 @@ blockquote {
   background: #f1f5ea;
 }
 .widget {
-  position: fixed;
-  inset: 0;
   height: 100dvh;
   container: chat / size;
   background: white;
+}
+.widget.standalone {
+  position: fixed;
+  inset: 0;
 }
 .chat {
   --inset: clamp(0.75rem, 4vw, 1.25rem);
