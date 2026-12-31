@@ -1,7 +1,13 @@
 name: Bug report
 description: Report a reproducible problem with the toolkit or demo.
 title: "[Bug] "
+labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Use fictional data only. Keep real conversations, logs, credentials and personal information out of the report.
+        For security concerns, follow the [security policy](https://github.com/KASTINpl/kastin-asystent-ai/security/policy).
   - type: textarea
     id: steps
     attributes:
