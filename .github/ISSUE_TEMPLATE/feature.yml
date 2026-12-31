@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a new feature or an improvement to Kastin.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/KASTINpl/kastin-asystent-ai/issues) first.
+        This request will be public. Use fictional examples only. Keep real conversations, logs, credentials and personal information out of the request.
+        For security concerns, follow the [security policy](https://github.com/KASTINpl/kastin-asystent-ai/security/policy).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Explain who has the problem and what makes the task difficult today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would you like to happen?
+      description: Describe the change and how you would know it worked.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example or workaround
+      description: Give a short example with fictional data or explain your current workaround.
